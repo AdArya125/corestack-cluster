@@ -60,6 +60,14 @@ nav:
       - architecture/index.md
       - Nodes and networks: architecture/nodes-and-networks.md
       - Ingress: architecture/ingress.md
+      - Backend: architecture/backend.md
+      - Airflow: architecture/airflow.md
+      - GeoServer: architecture/geoserver.md
+      - Monitoring: architecture/monitoring.md
+      - GPUs: architecture/gpu.md
+      - Registry: architecture/registry.md
+      - Backups: architecture/backups.md
+      - Token rotation: architecture/token-rotation.md
   - How it works: how-it-works/index.md
   - Setup: setup/index.md
   - Adding a node: adding-a-node/index.md

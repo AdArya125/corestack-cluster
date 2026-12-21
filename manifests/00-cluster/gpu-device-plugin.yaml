@@ -1,10 +1,13 @@
 # NVIDIA device plugin v0.20.1, from the upstream static manifest:
 # https://raw.githubusercontent.com/NVIDIA/k8s-device-plugin/v0.20.1/deployments/static/nvidia-device-plugin.yml
 #
-# Change from upstream: a nodeSelector, so it only runs on nodes labelled
-#   kubectl label node <node> nvidia.com/gpu.present=true
-# Without it the DaemonSet also lands on nodes with no GPU and crash-loops there.
-# GPU Feature Discovery sets the same label, so this keeps working if it is added later.
+# Two changes from upstream:
+#   - a nodeSelector, so it only runs on nodes labelled
+#       kubectl label node <node> nvidia.com/gpu.present=true
+#     Without it the DaemonSet also lands on nodes with no GPU and crash-loops there.
+#     GPU Feature Discovery sets the same label, so this keeps working if it is added later.
+#   - runtimeClassName: nvidia. Upstream assumes nvidia is containerd's default runtime;
+#     here runc is the default, and without the nvidia runtime the plugin cannot see the driver.
 apiVersion: apps/v1
 kind: DaemonSet
 metadata:
@@ -48,3 +51,12 @@ spec:
         hostPath:
           path: /var/lib/kubelet/device-plugins
           type: Directory
+---
+# Containers that use a GPU run with the nvidia runtime, which the NVIDIA container
+# toolkit adds to containerd on each node (runc stays the default). Pods opt in
+# with runtimeClassName: nvidia.
+apiVersion: node.k8s.io/v1
+kind: RuntimeClass
+metadata:
+  name: nvidia
+handler: nvidia

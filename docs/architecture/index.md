@@ -19,18 +19,18 @@ Each node has two network links: one for users and the outside world, and a
 
 | Component | Kind | Copies | Placement | Data |
 |---|---|---|---|---|
-| ingress-nginx | DaemonSet | one per node | every node | none |
-| backend API | Deployment | 3 | one per node | code on CephFS |
-| backend worker | Deployment | 3 | one per node | code on CephFS |
-| Airflow webserver | Deployment | 3 | one per node | DAGs, catalog and logs on CephFS |
-| Airflow scheduler | Deployment | 3 | one per node | DAGs and logs on CephFS |
-| RabbitMQ | Deployment | 1 | any node | none |
-| GeoServer | Deployment | 1 | any node | data directory on CephFS |
-| PostgreSQL (CloudNativePG) | Cluster | 3 instances | different nodes | a local volume per instance |
-| Container registry | Deployment | 1 | any node | images on CephFS |
-| Prometheus | StatefulSet | 3 | one per node | a local volume per replica |
-| Grafana, Alertmanager | Deployment, StatefulSet | 1 each | any node | Grafana keeps its data in PostgreSQL |
-| Ceph daemons | cephadm containers | | see below | the nodes' data disks |
+| [ingress-nginx](ingress.md) | DaemonSet | one per node | every node | none |
+| [backend API](backend.md) | Deployment | 3 | one per node | code on CephFS |
+| [backend worker](backend.md) | Deployment | 3 | one per node | code on CephFS |
+| [Airflow webserver](airflow.md) | Deployment | 3 | one per node | DAGs, catalog and logs on CephFS |
+| [Airflow scheduler](airflow.md) | Deployment | 3 | one per node | DAGs and logs on CephFS |
+| [RabbitMQ](backend.md#rabbitmq) | Deployment | 1 | any node | none |
+| [GeoServer](geoserver.md) | Deployment | 1 | any node | data directory on CephFS |
+| [PostgreSQL (CloudNativePG)](../database/index.md) | Cluster | 3 instances | different nodes | a local volume per instance |
+| [Container registry](registry.md) | Deployment | 1 | any node | images on CephFS |
+| [Prometheus](monitoring.md) | StatefulSet | 3 | one per node | a local volume per replica |
+| [Grafana, Alertmanager](monitoring.md) | Deployment, StatefulSet | 1 each | any node | Grafana keeps its data in PostgreSQL |
+| [Ceph daemons](../storage/index.md) | cephadm containers | | see below | the nodes' data disks |
 
 "One per node" is enforced with `topologySpreadConstraints` on the hostname, so
 the copies never pile up on one machine. With more nodes than replicas, some
@@ -69,8 +69,8 @@ inside the cluster through `corestack-api-service`.
 - **Node-local volumes** hold only data that already has copies on other
   nodes: each Postgres instance and each Prometheus replica has its own.
 
-A nightly job copies the whole NVMe tier and dumps every database onto the HDD
-tier, with snapshot history.
+A [nightly job](backups.md) copies the whole NVMe tier and dumps every database
+onto the HDD tier, with snapshot history.
 
 ## When a node goes down
 
