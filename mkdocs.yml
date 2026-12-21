@@ -56,7 +56,10 @@ markdown_extensions:
 
 nav:
   - Home: index.md
-  - Architecture: architecture/index.md
+  - Architecture:
+      - architecture/index.md
+      - Nodes and networks: architecture/nodes-and-networks.md
+      - Ingress: architecture/ingress.md
   - How it works: how-it-works/index.md
   - Setup: setup/index.md
   - Adding a node: adding-a-node/index.md
