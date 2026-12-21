@@ -76,18 +76,9 @@ tier, with snapshot history.
 
 | Part | What happens |
 |---|---|
-| Incoming requests | The other nodes keep answering on their own addresses. The public host name points at one node, so if that node is down, users have to use another node's address until the name is changed. |
+| Incoming requests | The other nodes keep answering on their own addresses. |
 | Pods spread one per node | The copies on the other nodes keep serving. |
 | Single-instance services | Kubernetes starts them on another node, by default about five minutes after it marks the node unreachable. |
 | PostgreSQL | If the primary was on that node, CloudNativePG promotes a replica. Replication is asynchronous, so the last few transactions before the failure can be lost. |
 | Ceph | Data is erasure-coded 2+1 across the nodes, so one node can be lost without losing data. Ceph's MONs keep quorum with one of three down. |
 | Kubernetes control plane | etcd has three members and keeps quorum with one down. |
-
-## Known limits
-
-- **The control-plane endpoint is one node's address.** It was set when the
-  cluster was created, and kubelets and admin kubeconfigs talk to the API
-  server through it. If that node is down, the API server keeps running on the
-  other nodes, but clients configured with that address cannot reach it.
-- **The public host name points at a single node.** See the table above.
-- **Ingress traffic is plain HTTP.** No route is served over HTTPS yet.
