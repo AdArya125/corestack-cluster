@@ -1,0 +1,67 @@
+site_name: Corestack Cluster
+site_description: How the Corestack Kubernetes cluster is built, set up and run.
+site_url: https://adarya125.github.io/corestack-cluster/
+repo_url: https://github.com/AdArya125/corestack-cluster
+repo_name: corestack-cluster
+edit_uri: edit/main/docs/
+
+theme:
+  name: material
+  features:
+    - navigation.sections
+    - navigation.indexes
+    - navigation.top
+    - navigation.footer
+    - toc.follow
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+    - content.action.edit
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: teal
+      accent: teal
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: teal
+      accent: teal
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+
+extra_css:
+  - assets/extra.css
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.snippets:
+      base_path: ["."]
+      check_paths: true
+
+nav:
+  - Home: index.md
+  - Architecture: architecture/index.md
+  - How it works: how-it-works/index.md
+  - Setup: setup/index.md
+  - Adding a node: adding-a-node/index.md
+  - Distributed storage: storage/index.md
+  - Database: database/index.md
+  - Adding a service: integration/index.md
+  - Operations: operations/index.md
+  - Reference: reference/index.md

@@ -1,0 +1,204 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1340 910" font-family="Roboto, Segoe UI, Helvetica, Arial, sans-serif" role="img" aria-label="Cluster architecture">
+<g class="box" data-key="users">
+<rect x="470.0" y="16.0" width="400.0" height="54.0" rx="7" fill="#eef6ff" stroke="#3d6fa5" stroke-width="1.6"/>
+<text x="670.0" y="39.0" font-size="12.5" fill="#1f2933" text-anchor="middle" font-weight="700">Users and client apps</text>
+<text x="670.0" y="55.0" font-size="10.5" fill="#52606d" text-anchor="middle">HTTP on port 80 of any node</text>
+</g>
+<g class="box" data-key="earth-engine">
+<rect x="970.0" y="16.0" width="340.0" height="54.0" rx="7" fill="#f5f5f5" stroke="#8a8a8a" stroke-width="1.6" stroke-dasharray="5,4"/>
+<text x="1140.0" y="39.0" font-size="12.5" fill="#1f2933" text-anchor="middle" font-weight="700">Google Earth Engine and Cloud Storage</text>
+<text x="1140.0" y="55.0" font-size="10.5" fill="#52606d" text-anchor="middle">external; called by the backend</text>
+</g>
+<g class="box" data-key="node">
+<rect x="30.0" y="120.0" width="380.0" height="354.0" rx="12" fill="#eef3f8" stroke="#34495e" stroke-width="2.2"/>
+<text x="48.0" y="147.0" font-size="16" fill="#1f2933" font-weight="700">Node 1</text>
+<text x="48.0" y="164.0" font-size="11" fill="#52606d">control-plane or worker node</text>
+</g>
+<g class="box" data-key="ingress-nginx">
+<rect x="48.0" y="178.0" width="344.0" height="46.0" rx="7" fill="#fff3cd" stroke="#d9822b" stroke-width="1.6"/>
+<text x="220.0" y="197.0" font-size="12.5" fill="#1f2933" text-anchor="middle" font-weight="700">ingress-nginx</text>
+<text x="220.0" y="213.0" font-size="10.5" fill="#52606d" text-anchor="middle">hostNetwork, ports 80 and 443</text>
+</g>
+<g class="box" data-key="backend-api">
+<rect x="48.0" y="238.0" width="167.0" height="52.0" rx="7" fill="#fff" stroke="#2e86ab" stroke-width="1.6"/>
+<text x="131.5" y="260.0" font-size="12.5" fill="#1f2933" text-anchor="middle" font-weight="700">backend API</text>
+<text x="131.5" y="276.0" font-size="10.5" fill="#52606d" text-anchor="middle">Django, gunicorn</text>
+</g>
+<g class="box" data-key="backend-worker">
+<rect x="225.0" y="238.0" width="167.0" height="52.0" rx="7" fill="#fff" stroke="#2e86ab" stroke-width="1.6"/>
+<text x="308.5" y="260.0" font-size="12.5" fill="#1f2933" text-anchor="middle" font-weight="700">backend worker</text>
+<text x="308.5" y="276.0" font-size="10.5" fill="#52606d" text-anchor="middle">Celery</text>
+</g>
+<g class="box" data-key="airflow-webserver">
+<rect x="48.0" y="300.0" width="167.0" height="52.0" rx="7" fill="#fff" stroke="#2e86ab" stroke-width="1.6"/>
+<text x="131.5" y="322.0" font-size="12.5" fill="#1f2933" text-anchor="middle" font-weight="700">Airflow webserver</text>
+<text x="131.5" y="338.0" font-size="10.5" fill="#52606d" text-anchor="middle">UI, browsers, catalog</text>
+</g>
+<g class="box" data-key="airflow-scheduler">
+<rect x="225.0" y="300.0" width="167.0" height="52.0" rx="7" fill="#fff" stroke="#2e86ab" stroke-width="1.6"/>
+<text x="308.5" y="322.0" font-size="12.5" fill="#1f2933" text-anchor="middle" font-weight="700">Airflow scheduler</text>
+<text x="308.5" y="338.0" font-size="10.5" fill="#52606d" text-anchor="middle">runs the DAG tasks</text>
+</g>
+<text x="220.0" y="374.0" font-size="10.5" fill="#52606d" text-anchor="middle">node agents: Calico, kube-proxy, ceph-csi, node-exporter</text>
+<text x="220.0" y="390.0" font-size="10.5" fill="#52606d" text-anchor="middle">control-plane nodes also run etcd and the API server</text>
+<g class="box" data-key="ceph-daemons">
+<rect x="48.0" y="404.0" width="344.0" height="52.0" rx="7" fill="#dff0d8" stroke="#2e8b57" stroke-width="1.6"/>
+<text x="220.0" y="419.0" font-size="12.5" fill="#1f2933" text-anchor="middle" font-weight="700">Ceph daemons (cephadm, outside Kubernetes)</text>
+<text x="220.0" y="435.0" font-size="10.5" fill="#52606d" text-anchor="middle">OSDs on this node's data disks</text>
+<text x="220.0" y="449.0" font-size="10.5" fill="#52606d" text-anchor="middle">MON, MGR and MDS on some of the nodes</text>
+</g>
+<g class="box" data-key="node">
+<rect x="434.0" y="120.0" width="380.0" height="354.0" rx="12" fill="#eef3f8" stroke="#34495e" stroke-width="2.2"/>
+<text x="452.0" y="147.0" font-size="16" fill="#1f2933" font-weight="700">Node 2</text>
+<text x="452.0" y="164.0" font-size="11" fill="#52606d">control-plane or worker node</text>
+</g>
+<g class="box" data-key="ingress-nginx">
+<rect x="452.0" y="178.0" width="344.0" height="46.0" rx="7" fill="#fff3cd" stroke="#d9822b" stroke-width="1.6"/>
+<text x="624.0" y="197.0" font-size="12.5" fill="#1f2933" text-anchor="middle" font-weight="700">ingress-nginx</text>
+<text x="624.0" y="213.0" font-size="10.5" fill="#52606d" text-anchor="middle">hostNetwork, ports 80 and 443</text>
+</g>
+<g class="box" data-key="backend-api">
+<rect x="452.0" y="238.0" width="167.0" height="52.0" rx="7" fill="#fff" stroke="#2e86ab" stroke-width="1.6"/>
+<text x="535.5" y="260.0" font-size="12.5" fill="#1f2933" text-anchor="middle" font-weight="700">backend API</text>
+<text x="535.5" y="276.0" font-size="10.5" fill="#52606d" text-anchor="middle">Django, gunicorn</text>
+</g>
+<g class="box" data-key="backend-worker">
+<rect x="629.0" y="238.0" width="167.0" height="52.0" rx="7" fill="#fff" stroke="#2e86ab" stroke-width="1.6"/>
+<text x="712.5" y="260.0" font-size="12.5" fill="#1f2933" text-anchor="middle" font-weight="700">backend worker</text>
+<text x="712.5" y="276.0" font-size="10.5" fill="#52606d" text-anchor="middle">Celery</text>
+</g>
+<g class="box" data-key="airflow-webserver">
+<rect x="452.0" y="300.0" width="167.0" height="52.0" rx="7" fill="#fff" stroke="#2e86ab" stroke-width="1.6"/>
+<text x="535.5" y="322.0" font-size="12.5" fill="#1f2933" text-anchor="middle" font-weight="700">Airflow webserver</text>
+<text x="535.5" y="338.0" font-size="10.5" fill="#52606d" text-anchor="middle">UI, browsers, catalog</text>
+</g>
+<g class="box" data-key="airflow-scheduler">
+<rect x="629.0" y="300.0" width="167.0" height="52.0" rx="7" fill="#fff" stroke="#2e86ab" stroke-width="1.6"/>
+<text x="712.5" y="322.0" font-size="12.5" fill="#1f2933" text-anchor="middle" font-weight="700">Airflow scheduler</text>
+<text x="712.5" y="338.0" font-size="10.5" fill="#52606d" text-anchor="middle">runs the DAG tasks</text>
+</g>
+<text x="624.0" y="374.0" font-size="10.5" fill="#52606d" text-anchor="middle">node agents: Calico, kube-proxy, ceph-csi, node-exporter</text>
+<text x="624.0" y="390.0" font-size="10.5" fill="#52606d" text-anchor="middle">control-plane nodes also run etcd and the API server</text>
+<g class="box" data-key="ceph-daemons">
+<rect x="452.0" y="404.0" width="344.0" height="52.0" rx="7" fill="#dff0d8" stroke="#2e8b57" stroke-width="1.6"/>
+<text x="624.0" y="419.0" font-size="12.5" fill="#1f2933" text-anchor="middle" font-weight="700">Ceph daemons (cephadm, outside Kubernetes)</text>
+<text x="624.0" y="435.0" font-size="10.5" fill="#52606d" text-anchor="middle">OSDs on this node's data disks</text>
+<text x="624.0" y="449.0" font-size="10.5" fill="#52606d" text-anchor="middle">MON, MGR and MDS on some of the nodes</text>
+</g>
+<g class="box" data-key="node">
+<rect x="926.0" y="120.0" width="380.0" height="354.0" rx="12" fill="#eef3f8" stroke="#34495e" stroke-width="2.2"/>
+<text x="944.0" y="147.0" font-size="16" fill="#1f2933" font-weight="700">Node N</text>
+<text x="944.0" y="164.0" font-size="11" fill="#52606d">control-plane or worker node</text>
+</g>
+<g class="box" data-key="ingress-nginx">
+<rect x="944.0" y="178.0" width="344.0" height="46.0" rx="7" fill="#fff3cd" stroke="#d9822b" stroke-width="1.6"/>
+<text x="1116.0" y="197.0" font-size="12.5" fill="#1f2933" text-anchor="middle" font-weight="700">ingress-nginx</text>
+<text x="1116.0" y="213.0" font-size="10.5" fill="#52606d" text-anchor="middle">hostNetwork, ports 80 and 443</text>
+</g>
+<g class="box" data-key="backend-api">
+<rect x="944.0" y="238.0" width="167.0" height="52.0" rx="7" fill="#fff" stroke="#2e86ab" stroke-width="1.6"/>
+<text x="1027.5" y="260.0" font-size="12.5" fill="#1f2933" text-anchor="middle" font-weight="700">backend API</text>
+<text x="1027.5" y="276.0" font-size="10.5" fill="#52606d" text-anchor="middle">Django, gunicorn</text>
+</g>
+<g class="box" data-key="backend-worker">
+<rect x="1121.0" y="238.0" width="167.0" height="52.0" rx="7" fill="#fff" stroke="#2e86ab" stroke-width="1.6"/>
+<text x="1204.5" y="260.0" font-size="12.5" fill="#1f2933" text-anchor="middle" font-weight="700">backend worker</text>
+<text x="1204.5" y="276.0" font-size="10.5" fill="#52606d" text-anchor="middle">Celery</text>
+</g>
+<g class="box" data-key="airflow-webserver">
+<rect x="944.0" y="300.0" width="167.0" height="52.0" rx="7" fill="#fff" stroke="#2e86ab" stroke-width="1.6"/>
+<text x="1027.5" y="322.0" font-size="12.5" fill="#1f2933" text-anchor="middle" font-weight="700">Airflow webserver</text>
+<text x="1027.5" y="338.0" font-size="10.5" fill="#52606d" text-anchor="middle">UI, browsers, catalog</text>
+</g>
+<g class="box" data-key="airflow-scheduler">
+<rect x="1121.0" y="300.0" width="167.0" height="52.0" rx="7" fill="#fff" stroke="#2e86ab" stroke-width="1.6"/>
+<text x="1204.5" y="322.0" font-size="12.5" fill="#1f2933" text-anchor="middle" font-weight="700">Airflow scheduler</text>
+<text x="1204.5" y="338.0" font-size="10.5" fill="#52606d" text-anchor="middle">runs the DAG tasks</text>
+</g>
+<text x="1116.0" y="374.0" font-size="10.5" fill="#52606d" text-anchor="middle">node agents: Calico, kube-proxy, ceph-csi, node-exporter</text>
+<text x="1116.0" y="390.0" font-size="10.5" fill="#52606d" text-anchor="middle">control-plane nodes also run etcd and the API server</text>
+<g class="box" data-key="ceph-daemons">
+<rect x="944.0" y="404.0" width="344.0" height="52.0" rx="7" fill="#dff0d8" stroke="#2e8b57" stroke-width="1.6"/>
+<text x="1116.0" y="419.0" font-size="12.5" fill="#1f2933" text-anchor="middle" font-weight="700">Ceph daemons (cephadm, outside Kubernetes)</text>
+<text x="1116.0" y="435.0" font-size="10.5" fill="#52606d" text-anchor="middle">OSDs on this node's data disks</text>
+<text x="1116.0" y="449.0" font-size="10.5" fill="#52606d" text-anchor="middle">MON, MGR and MDS on some of the nodes</text>
+</g>
+<circle cx="850" cy="297.0" r="4" fill="#34495e"/>
+<circle cx="870" cy="297.0" r="4" fill="#34495e"/>
+<circle cx="890" cy="297.0" r="4" fill="#34495e"/>
+<polyline points="670.0,70.0 670.0,92.0" fill="none" stroke="#3d6fa5" stroke-width="2"/>
+<polyline points="350.0,92.0 1246.0,92.0" fill="none" stroke="#3d6fa5" stroke-width="2"/>
+<polyline points="350.0,92.0 350.0,170.0" fill="none" stroke="#3d6fa5" stroke-width="2"/>
+<polygon points="350.0,178.0 354.5,168.0 345.5,168.0" fill="#3d6fa5"/>
+<polyline points="754.0,92.0 754.0,170.0" fill="none" stroke="#3d6fa5" stroke-width="2"/>
+<polygon points="754.0,178.0 758.5,168.0 749.5,168.0" fill="#3d6fa5"/>
+<polyline points="1246.0,92.0 1246.0,170.0" fill="none" stroke="#3d6fa5" stroke-width="2"/>
+<polygon points="1246.0,178.0 1250.5,168.0 1241.5,168.0" fill="#3d6fa5"/>
+<rect x="30.0" y="500.0" width="1276.0" height="110.0" rx="10" fill="#f3f1fd" stroke="#6c5ce7" stroke-width="2"/>
+<text x="46.0" y="524.0" font-size="14.5" fill="#6c5ce7" font-weight="700">Single-instance services</text>
+<text x="46.0" y="541.0" font-size="11" fill="#52606d">one replica each, scheduled on any node</text>
+<g class="box" data-key="rabbitmq">
+<rect x="46.0" y="548.0" width="299.0" height="48.0" rx="7" fill="#fff" stroke="#6c5ce7" stroke-width="1.6"/>
+<text x="195.5" y="568.0" font-size="12.5" fill="#1f2933" text-anchor="middle" font-weight="700">RabbitMQ</text>
+<text x="195.5" y="584.0" font-size="10.5" fill="#52606d" text-anchor="middle">Celery broker</text>
+</g>
+<g class="box" data-key="geoserver">
+<rect x="361.0" y="548.0" width="299.0" height="48.0" rx="7" fill="#fff" stroke="#6c5ce7" stroke-width="1.6"/>
+<text x="510.5" y="568.0" font-size="12.5" fill="#1f2933" text-anchor="middle" font-weight="700">GeoServer</text>
+<text x="510.5" y="584.0" font-size="10.5" fill="#52606d" text-anchor="middle">map layers, WMS / WFS</text>
+</g>
+<g class="box" data-key="registry">
+<rect x="676.0" y="548.0" width="299.0" height="48.0" rx="7" fill="#fff" stroke="#6c5ce7" stroke-width="1.6"/>
+<text x="825.5" y="568.0" font-size="12.5" fill="#1f2933" text-anchor="middle" font-weight="700">Container registry</text>
+<text x="825.5" y="584.0" font-size="10.5" fill="#52606d" text-anchor="middle">the cluster's own images</text>
+</g>
+<g class="box" data-key="monitoring">
+<rect x="991.0" y="548.0" width="299.0" height="48.0" rx="7" fill="#fff" stroke="#6c5ce7" stroke-width="1.6"/>
+<text x="1140.5" y="568.0" font-size="12.5" fill="#1f2933" text-anchor="middle" font-weight="700">Prometheus and Grafana</text>
+<text x="1140.5" y="584.0" font-size="10.5" fill="#52606d" text-anchor="middle">metrics, alerts, dashboards</text>
+</g>
+<rect x="30.0" y="636.0" width="820.0" height="150.0" rx="10" fill="#eaf7ea" stroke="#2e8b57" stroke-width="2"/>
+<text x="46.0" y="660.0" font-size="14.5" fill="#2e8b57" font-weight="700">Shared storage: CephFS</text>
+<text x="46.0" y="677.0" font-size="11" fill="#52606d">mounted ReadWriteMany through ceph-csi, from any node; erasure-coded 2+1</text>
+<g class="box" data-key="cephfs">
+<rect x="46.0" y="692.0" width="384.0" height="76.0" rx="7" fill="#dff0d8" stroke="#2e8b57" stroke-width="1.6"/>
+<text x="238.0" y="719.0" font-size="12.5" fill="#1f2933" text-anchor="middle" font-weight="700">cephfs  (NVMe tier)</text>
+<text x="238.0" y="735.0" font-size="10.5" fill="#52606d" text-anchor="middle">code, DAGs, catalog, GeoServer data,</text>
+<text x="238.0" y="749.0" font-size="10.5" fill="#52606d" text-anchor="middle">registry images</text>
+</g>
+<g class="box" data-key="cephfs-hdd">
+<rect x="450.0" y="692.0" width="384.0" height="76.0" rx="7" fill="#dff0d8" stroke="#2e8b57" stroke-width="1.6"/>
+<text x="642.0" y="719.0" font-size="12.5" fill="#1f2933" text-anchor="middle" font-weight="700">cephfs-hdd  (HDD tier)</text>
+<text x="642.0" y="735.0" font-size="10.5" fill="#52606d" text-anchor="middle">nightly backups with snapshot history</text>
+<text x="642.0" y="749.0" font-size="10.5" fill="#52606d" text-anchor="middle">larger and slower</text>
+</g>
+<rect x="870.0" y="636.0" width="436.0" height="150.0" rx="10" fill="#fdf3e3" stroke="#c77d2e" stroke-width="2"/>
+<text x="886.0" y="660.0" font-size="14.5" fill="#c77d2e" font-weight="700">PostgreSQL: CloudNativePG</text>
+<text x="886.0" y="677.0" font-size="11" fill="#52606d">three instances on different nodes</text>
+<g class="box" data-key="postgres">
+<rect x="886.0" y="692.0" width="404.0" height="76.0" rx="7" fill="#fff" stroke="#c77d2e" stroke-width="1.6"/>
+<text x="1088.0" y="719.0" font-size="12.5" fill="#1f2933" text-anchor="middle" font-weight="700">1 primary + 2 replicas</text>
+<text x="1088.0" y="735.0" font-size="10.5" fill="#52606d" text-anchor="middle">node-local volumes, automatic failover</text>
+<text x="1088.0" y="749.0" font-size="10.5" fill="#52606d" text-anchor="middle">corestack_db, airflow, stacd_catalog, grafana</text>
+</g>
+<g class="box" data-key="node-network">
+<rect x="30.0" y="808.0" width="628.0" height="46.0" rx="7" fill="#eef6ff" stroke="#3d6fa5" stroke-width="1.6"/>
+<text x="344.0" y="827.0" font-size="12.5" fill="#1f2933" text-anchor="middle" font-weight="700">Node network</text>
+<text x="344.0" y="843.0" font-size="10.5" fill="#52606d" text-anchor="middle">user traffic, SSH, outbound access</text>
+</g>
+<g class="box" data-key="storage-network">
+<rect x="678.0" y="808.0" width="628.0" height="46.0" rx="7" fill="#eaf7ea" stroke="#2e8b57" stroke-width="1.6"/>
+<text x="992.0" y="827.0" font-size="12.5" fill="#1f2933" text-anchor="middle" font-weight="700">Storage network  (10GbE, MTU 9000)</text>
+<text x="992.0" y="843.0" font-size="10.5" fill="#52606d" text-anchor="middle">Ceph traffic and pod-to-pod traffic (Calico)</text>
+</g>
+<rect x="30.0" y="880.0" width="22.0" height="15.0" rx="3" fill="#fff" stroke="#2e86ab" stroke-width="1.6"/>
+<text x="60.0" y="892.0" font-size="11" fill="#333">one pod on every node (Deployment)</text>
+<rect x="299.7" y="880.0" width="22.0" height="15.0" rx="3" fill="#fff3cd" stroke="#d9822b" stroke-width="1.6"/>
+<text x="329.7" y="892.0" font-size="11" fill="#333">DaemonSet</text>
+<rect x="418.2" y="880.0" width="22.0" height="15.0" rx="3" fill="#fff" stroke="#6c5ce7" stroke-width="1.6"/>
+<text x="448.2" y="892.0" font-size="11" fill="#333">single replica</text>
+<rect x="566.9" y="880.0" width="22.0" height="15.0" rx="3" fill="#dff0d8" stroke="#2e8b57" stroke-width="1.6"/>
+<text x="596.9" y="892.0" font-size="11" fill="#333">Ceph</text>
+<rect x="655.1" y="880.0" width="22.0" height="15.0" rx="3" fill="#f5f5f5" stroke="#8a8a8a" stroke-width="1.6" stroke-dasharray="4,3"/>
+<text x="685.1" y="892.0" font-size="11" fill="#333">external service</text>
+</svg>

@@ -1,0 +1,31 @@
+# Alerts for the backup CronJob (cronjob.yaml). kube-prometheus-stack picks them
+# up through the release=monitoring label. The default KubeJobFailed rule already
+# fires on a failed run; these add:
+#   StacdBackupStale      no successful run in 26 hours. This also catches a CronJob
+#                         that has stopped running at all, which a failure alert
+#                         cannot see.
+#   StacdBackupJobFailed  a backup Job failed.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: stacd-backup-alerts
+  namespace: monitoring
+  labels:
+    release: monitoring
+spec:
+  groups:
+    - name: stacd-backup
+      rules:
+        - alert: StacdBackupStale
+          expr: time() - kube_cronjob_status_last_successful_time{namespace="corestack", cronjob="stacd-backup"} > 26 * 3600
+          for: 15m
+          labels: {severity: critical}
+          annotations:
+            summary: stacd daily backup has not succeeded in over 26h
+            description: See /backups/logs/ALERT.txt and the run logs in /backups/logs/ on the cephfs-hdd filesystem.
+        - alert: StacdBackupJobFailed
+          expr: kube_job_status_failed{namespace="corestack", job_name=~"stacd-backup-.*"} > 0
+          labels: {severity: critical}
+          annotations:
+            summary: "{{ $labels.job_name }} failed"
+            description: See /backups/logs/ALERT.txt and the run logs in /backups/logs/ on the cephfs-hdd filesystem.

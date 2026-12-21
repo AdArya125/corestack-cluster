@@ -1,0 +1,22 @@
+/* Architecture diagram on the home page: inline SVG on a white panel, so it
+   stays readable in dark mode too. */
+.arch-diagram {
+  background: #fff;
+  border-radius: 0.4rem;
+  padding: 0.6rem;
+  margin: 1rem 0;
+  overflow-x: auto;
+}
+.arch-diagram svg {
+  display: block;
+  width: 100%;
+  min-width: 640px;
+  height: auto;
+}
+/* Boxes that link to a page (see diagrams/links.yaml). */
+.arch-diagram a.box rect {
+  transition: stroke-width 0.1s;
+}
+.arch-diagram a.box:hover rect {
+  stroke-width: 3;
+}
