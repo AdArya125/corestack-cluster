@@ -15,10 +15,22 @@ grafana:
     existingSecret: grafana-admin-credentials
     userKey: admin-user
     passwordKey: admin-password
+  # Grafana keeps its data (users, settings) in the grafana database on the CNPG
+  # cluster, so it needs no volume and can run on any node. Dashboards and data
+  # sources come from ConfigMaps through the chart's sidecars.
   persistence:
-    enabled: true
-    storageClassName: local-path
-    size: 2Gi
+    enabled: false
+  env:
+    GF_DATABASE_TYPE: postgres
+    GF_DATABASE_HOST: postgres-ha-rw.storage.svc.cluster.local:5432
+    GF_DATABASE_NAME: grafana
+    GF_DATABASE_USER: grafana
+    GF_DATABASE_SSL_MODE: disable
+  envValueFrom:
+    GF_DATABASE_PASSWORD:
+      secretKeyRef:
+        name: grafana-db-credentials     # ../secrets/grafana-db-credentials.example.yaml
+        key: GF_DATABASE_PASSWORD
   "grafana.ini":
     server:
       domain: <PUBLIC_HOST>
@@ -30,10 +42,15 @@ grafana:
       memory: 128Mi
     limits:
       cpu: 500m
-      memory: 512Mi
+      memory: 1Gi
 
 prometheus:
   prometheusSpec:
+    # One replica per node (hard anti-affinity), each with its own local volume,
+    # so losing a node leaves the others scraping. Replicas do not share data;
+    # each one scrapes every target on its own.
+    replicas: 3
+    podAntiAffinity: hard
     retention: 15d
     resources:
       requests:
@@ -80,9 +97,21 @@ kube-state-metrics:
       cpu: 100m
       memory: 128Mi
 
-# node-exporter: a DaemonSet, one pod per node, default settings.
+# node-exporter: a DaemonSet, one pod per node.
 nodeExporter:
   enabled: true
+
+prometheus-node-exporter:
+  extraArgs:
+    # the chart's two defaults, with fuse.* added: a statfs() on a FUSE mount
+    # blocks whenever the filesystem behind it is slow
+    - --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|run/containerd/.+|var/lib/docker/.+|var/lib/kubelet/.+)($|/)
+    - --collector.filesystem.fs-types-exclude=^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|fuse.*|fusectl|hugetlbfs|iso9660|mqueue|nsfs|overlay|proc|procfs|pstore|rpc_pipefs|securityfs|selinuxfs|squashfs|sysfs|tracefs|erofs)$
+    # On these Dell machines, reading fan and temperature sensors goes through the
+    # dell_smm_hwmon driver, which can hang inside an ACPI call and keep a CPU core
+    # busy until the node reboots. These two collectors read those sensors.
+    - --no-collector.hwmon
+    - --no-collector.thermal_zone
 
 # kubeadm binds kube-controller-manager and kube-scheduler to 127.0.0.1, so these
 # targets show as down in Prometheus although the components are healthy. Fixing
