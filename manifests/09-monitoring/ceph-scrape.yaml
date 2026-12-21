@@ -1,0 +1,21 @@
+# Prometheus scrape of Ceph's metrics, served by the ceph-mgr prometheus module
+# (enable it once with `ceph mgr module enable prometheus`).
+# Only the active MGR serves metrics. List every host that runs a MGR, so a
+# failover needs no change here; a host without a MGR would show as a permanent
+# TargetDown. honorLabels keeps Ceph's own instance and ceph_daemon labels.
+apiVersion: monitoring.coreos.com/v1alpha1
+kind: ScrapeConfig
+metadata:
+  name: ceph-mgr
+  namespace: monitoring
+  labels:
+    release: monitoring
+spec:
+  honorLabels: true
+  scrapeInterval: 30s
+  staticConfigs:
+    - labels:
+        job: ceph
+      targets:
+        - <MGR_IP_1>:9283
+        - <MGR_IP_2>:9283

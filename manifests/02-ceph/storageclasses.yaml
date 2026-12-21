@@ -1,0 +1,32 @@
+# StorageClasses for CephFS.
+#
+#   cephfs      created by the ceph-csi Helm chart (csi-values.yaml), on the NVMe OSDs.
+#   cephfs-hdd  this file: the cephfs-hdd filesystem, erasure-coded (2+1) on the HDD
+#               OSDs with its metadata on NVMe. Larger and slower; for bulk data
+#               and backups.
+#
+# cephfs-hdd uses the same ceph-csi release and Secret as cephfs; client.csi's caps
+# must include fsname=cephfs-hdd. Its subvolume group is created once with
+#   ceph fs subvolumegroup create cephfs-hdd csi --pool_layout cephfs-hdd.data-ec
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: cephfs-hdd
+  labels: {app.kubernetes.io/part-of: hdd-tier}
+provisioner: cephfs.csi.ceph.com
+parameters:
+  clusterID: <CEPH_FSID>
+  fsName: cephfs-hdd
+  pool: cephfs-hdd.data-ec
+  mounter: kernel
+  csi.storage.k8s.io/provisioner-secret-name: csi-cephfs-secret
+  csi.storage.k8s.io/provisioner-secret-namespace: ceph-csi-cephfs
+  csi.storage.k8s.io/controller-expand-secret-name: csi-cephfs-secret
+  csi.storage.k8s.io/controller-expand-secret-namespace: ceph-csi-cephfs
+  csi.storage.k8s.io/controller-publish-secret-name: csi-cephfs-secret
+  csi.storage.k8s.io/controller-publish-secret-namespace: ceph-csi-cephfs
+  csi.storage.k8s.io/node-stage-secret-name: csi-cephfs-secret
+  csi.storage.k8s.io/node-stage-secret-namespace: ceph-csi-cephfs
+reclaimPolicy: Retain
+allowVolumeExpansion: true
+volumeBindingMode: Immediate

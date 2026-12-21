@@ -1,0 +1,132 @@
+# Corestack backend API (Django, served by gunicorn), one pod per node.
+# Internal only: reached by Airflow and the other pods through corestack-api-service;
+# there is no ingress route to it.
+#
+# The code is not baked into the image. It runs from the corestack_code folder of
+# the stacd-data volume (CephFS), mounted at /core-stack-backend, which is why the
+# startup command sets PYTHONPATH and starts from there.
+# At startup the pod installs socat and forwards localhost:5432 to the Postgres
+# primary, because the backend's DB_HOST defaults to 127.0.0.1 and is not set here.
+#
+# Values to fill in:
+#   <FERNET_KEY>          key the backend uses to encrypt stored credentials
+#   <GEOSERVER_PASSWORD>  GeoServer admin password (same as 07-geoserver)
+#   <GEE_PROJECT>         Google Earth Engine project, <GCS_BUCKET> its storage bucket
+#   <PROXY>               outbound HTTP proxy (host:port), <NODE_SUBNET> the nodes' subnet
+# If your network needs no proxy, drop the proxy variables and the exports.
+#
+# The datasets the backend looks up by name must exist in its database; they are
+# not created by these manifests.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: corestack-backend-api
+  namespace: corestack
+  labels:
+    app: corestack-backend-api
+spec:
+  replicas: 3   # one per node; 8 gunicorn workers each
+  selector:
+    matchLabels:
+      app: corestack-backend-api
+  template:
+    metadata:
+      labels:
+        app: corestack-backend-api
+    spec:
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels:
+              app: corestack-backend-api
+          matchLabelKeys: [pod-template-hash]   # ignore pods from the previous rollout
+      imagePullSecrets:
+        - name: corestack-registry
+      containers:
+        - name: corestack-backend-api
+          # Built from the upstream backend's Dockerfile at commit fd6672b7 and pushed to the
+          # cluster registry (11-registry). The -gpd114 tag adds geopandas 1.1.4 on top
+          # (image/Dockerfile.geopandas1).
+          image: localhost:31500/corestack-backend:fd6672b7-gpd114
+          imagePullPolicy: IfNotPresent
+          command: ["/bin/bash", "-c"]
+          # 8 gunicorn workers: with LAYER_GENERATION_SYNC_MODE each layer request is computed
+          # inside the worker that received it, so with a single worker one long request
+          # (for example one waiting on Earth Engine) blocks every other request to that pod.
+          # Measured: about 0.5 GiB per idle worker and up to 3.8 GiB for one heavy request.
+          # No resource limits are set yet.
+          args:
+            - "export http_proxy=http://<PROXY> https_proxy=http://<PROXY> && apt-get update && apt-get install -y --no-install-recommends socat && (socat TCP-LISTEN:5432,fork,reuseaddr TCP:postgres-ha-rw.storage.svc.cluster.local:5432 &) && mkdir -p /var/tmp && rm -rf /var/tmp/core-stack-data && ln -sf /core-stack-backend/data /var/tmp/core-stack-data && cd /core-stack-backend && export PYTHONPATH=/core-stack-backend && export PATH=/opt/conda/envs/corestackenv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin && exec /opt/conda/envs/corestackenv/bin/gunicorn nrm_app.wsgi:application --workers 8 --timeout 7300 --graceful-timeout 60 --bind 0.0.0.0:8000 --reload --reload-engine poll"
+          readinessProbe:
+            tcpSocket: {port: 8000}
+            initialDelaySeconds: 10
+            periodSeconds: 5
+            failureThreshold: 3
+          env:
+            - name: BACKEND_DIR
+              value: /core-stack-backend
+            - name: ALLOWED_HOSTS
+              value: '*'
+            - name: LAYER_GENERATION_SYNC_MODE
+              value: 'True'
+            - name: STAC_OVERWRITE_METADATA
+              value: 'False'
+            - name: GEOSERVER_METADATA_BASE_URL
+              value: "http://geoserver.corestack.svc.cluster.local:8080/geoserver"
+            - name: GEE_DEFAULT_ACCOUNT_ID
+              value: "1"
+            - name: GEE_HELPER_ACCOUNT_ID
+              value: "1"
+            - name: GEE_STORAGE_PROJECT
+              value: <GEE_PROJECT>
+            - name: GEE_STORAGE_PROJECT_HELPER
+              value: <GEE_PROJECT>
+            - name: GCS_BUCKET_NAME
+              value: <GCS_BUCKET>
+            - name: FERNET_KEY
+              value: "<FERNET_KEY>"
+            - name: GEOSERVER_URL
+              value: "http://geoserver.corestack.svc.cluster.local:8080/geoserver"
+            - name: GEOSERVER_USERNAME
+              value: "admin"
+            - name: GEOSERVER_PASSWORD
+              value: "<GEOSERVER_PASSWORD>"
+            - name: http_proxy
+              value: http://<PROXY>/
+            - name: https_proxy
+              value: http://<PROXY>/
+            - name: HTTP_PROXY
+              value: http://<PROXY>/
+            - name: HTTPS_PROXY
+              value: http://<PROXY>/
+            - name: no_proxy
+              value: localhost,127.0.0.1,<NODE_SUBNET>,10.96.0.0/12,10.244.0.0/16,corestack-api-service,geoserver,geoserver.corestack.svc.cluster.local
+            - name: NO_PROXY
+              value: localhost,127.0.0.1,<NODE_SUBNET>,10.96.0.0/12,10.244.0.0/16,corestack-api-service,geoserver,geoserver.corestack.svc.cluster.local
+          volumeMounts:
+            - name: corestack-volume
+              mountPath: /core-stack-backend
+              subPath: corestack_code
+      volumes:
+        - name: corestack-volume
+          persistentVolumeClaim:
+            claimName: stacd-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: corestack-api-service
+  namespace: corestack
+spec:
+  type: ClusterIP
+  selector:
+    app: corestack-backend-api
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8000
+    - name: http-alt
+      port: 8000
+      targetPort: 8000

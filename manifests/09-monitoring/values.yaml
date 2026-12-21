@@ -1,0 +1,96 @@
+# Helm values for kube-prometheus-stack (chart 90.1.1): Prometheus, Alertmanager,
+# Grafana, node-exporter and kube-state-metrics.
+#
+# Install:
+#   helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
+#   kubectl apply -f ../secrets/grafana-admin.yaml      # from grafana-admin.example.yaml
+#   helm upgrade --install monitoring prometheus-community/kube-prometheus-stack \
+#     --version 90.1.1 -n monitoring -f values.yaml
+#
+# The release must be called "monitoring": the Grafana route (monitoring-grafana)
+# and the release label on ceph-scrape.yaml depend on that name.
+
+grafana:
+  admin:
+    existingSecret: grafana-admin-credentials
+    userKey: admin-user
+    passwordKey: admin-password
+  persistence:
+    enabled: true
+    storageClassName: local-path
+    size: 2Gi
+  "grafana.ini":
+    server:
+      domain: <PUBLIC_HOST>
+      root_url: "%(protocol)s://%(domain)s/grafana/"
+      serve_from_sub_path: true
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+prometheus:
+  prometheusSpec:
+    retention: 15d
+    resources:
+      requests:
+        cpu: 200m
+        memory: 512Mi
+      limits:
+        cpu: 1000m
+        memory: 2Gi
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          storageClassName: local-path
+          accessModes: ["ReadWriteOnce"]
+          resources:
+            requests:
+              storage: 20Gi
+
+alertmanager:
+  # No receivers are configured yet, so there is no state worth persisting.
+  alertmanagerSpec:
+    resources:
+      requests:
+        cpu: 50m
+        memory: 64Mi
+      limits:
+        cpu: 200m
+        memory: 256Mi
+
+prometheusOperator:
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      cpu: 200m
+      memory: 256Mi
+
+kube-state-metrics:
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 100m
+      memory: 128Mi
+
+# node-exporter: a DaemonSet, one pod per node, default settings.
+nodeExporter:
+  enabled: true
+
+# kubeadm binds kube-controller-manager and kube-scheduler to 127.0.0.1, so these
+# targets show as down in Prometheus although the components are healthy. Fixing
+# that means changing the static pod manifests in /etc/kubernetes/manifests on
+# each control-plane node.
+kubeControllerManager:
+  enabled: true
+kubeScheduler:
+  enabled: true
+kubeEtcd:
+  enabled: true

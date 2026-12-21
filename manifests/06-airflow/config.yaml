@@ -1,0 +1,14 @@
+# Settings shared by the Airflow webserver and scheduler (loaded with envFrom).
+# PUBLIC_BASE_URL is the address users reach the cluster at; the STAC/STACD
+# browser and catalog links are built from it.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: airflow-stacd-config
+  namespace: corestack
+data:
+  PUBLIC_BASE_URL: "http://<PUBLIC_HOST>"
+  CATALOG_OUTPUT_DIR: "/opt/airflow/stacd_catalog"
+  # Airflow's default is 300s, so a DAG uploaded through STACD could take up to
+  # five minutes to appear. 15s makes new uploads show up almost straight away.
+  AIRFLOW__SCHEDULER__DAG_DIR_LIST_INTERVAL: "15"

@@ -1,0 +1,17 @@
+# Namespaces used by the Corestack workloads. Components that live in their
+# own namespace (ingress-nginx, registry, ceph-csi-cephfs, cnpg-system, ...)
+# create it in their own manifest or install step.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: storage          # Postgres (CNPG)
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: corestack        # backend, Airflow, GeoServer, RabbitMQ
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: monitoring       # kube-prometheus-stack

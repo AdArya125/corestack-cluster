@@ -1,0 +1,199 @@
+# Airflow scheduler, one per node, using LocalExecutor (tasks run inside the
+# scheduler pods). Several schedulers can run at once because they coordinate
+# through the Airflow database. Uses the same config and Secrets as the webserver.
+#
+# The startup script below is kept exactly as it runs on the cluster,
+# including its comments.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: airflow-scheduler
+  namespace: corestack
+  labels:
+    app: airflow-scheduler
+spec:
+  replicas: 3
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 1
+      maxSurge: 0
+  selector:
+    matchLabels:
+      app: airflow-scheduler
+  template:
+    metadata:
+      labels:
+        app: airflow-scheduler
+    spec:
+      # Exactly one scheduler per node. matchLabelKeys makes the rule ignore pods of the
+      # previous rollout, so a pod stuck in Terminating cannot block the new one.
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels:
+              app: airflow-scheduler
+          matchLabelKeys: [pod-template-hash]   # ignore pods from the previous rollout
+      containers:
+        - name: airflow-scheduler
+          image: aditya671/corestack-stacd-airflow:k8s
+          # The :k8s tag is reused for every rebuild, so always pull.
+          imagePullPolicy: Always
+          envFrom:
+            - configMapRef:
+                name: airflow-stacd-config
+          env:
+            # Must be the same connection string the webserver uses (same Secret key).
+            - name: AIRFLOW__DATABASE__SQL_ALCHEMY_CONN
+              valueFrom:
+                secretKeyRef:
+                  name: airflow-credentials
+                  key: sql-alchemy-conn
+            - name: AIRFLOW__DATABASE__SQL_ALCHEMY_POOL_RECYCLE
+              value: "120"
+            - name: AIRFLOW__CORE__EXECUTOR
+              value: "LocalExecutor"
+            # Skip parsing Airflow's ~75 bundled example DAGs on every scan.
+            - name: AIRFLOW__CORE__LOAD_EXAMPLES
+              value: "False"
+            # With LocalExecutor these limits, not the replica count, decide how many
+            # tasks run at once: every task is a subprocess of the scheduler that
+            # picked it up, which is why the scheduler's resource limits are high.
+            - name: AIRFLOW__CORE__PARALLELISM
+              value: "64"
+            - name: AIRFLOW__CORE__MAX_ACTIVE_TASKS_PER_DAG
+              value: "32"
+            - name: AIRFLOW__CORE__MAX_ACTIVE_RUNS_PER_DAG
+              value: "24"
+            # Token the DAGs use to call the Corestack backend. The webserver also stores it
+            # as an Airflow Variable; this covers tasks that start before it has done so.
+            - name: AIRFLOW_VAR_CORESTACK_AUTH_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: airflow-credentials
+                  key: auth-token
+            - name: AIRFLOW_PROBE_DSN
+              valueFrom:
+                secretKeyRef:
+                  name: airflow-credentials
+                  key: probe-dsn
+            # STACD catalog database on the CNPG cluster. Without it every webserver and
+            # scheduler pod would keep its own SQLite copy of the catalog and the copies
+            # would drift apart. If unset, STACD falls back to SQLite.
+            - name: STACD_DB_CONN
+              valueFrom:
+                secretKeyRef:
+                  name: stacd-db-credentials
+                  key: stacd-db-conn
+            # The scheduler exits when its database connection drops (for example during
+            # a Postgres failover). With this on, the startup script restarts it within
+            # seconds instead of waiting on Kubernetes' CrashLoopBackOff delay.
+            - name: AIRFLOW_SCHEDULER_AUTO_RESPAWN
+              value: "true"
+          command:
+            - /bin/bash
+            - -c
+          args:
+            - |
+              echo "Running Airflow DB migrations (idempotent, safe if schema already exists)..."
+              /opt/airflow/venv/bin/airflow db migrate
+
+              # DAG task callables (LocalExecutor runs them as subprocesses of this scheduler process)
+              # import STACDDatabase against this exact local path — same setup the webserver does.
+              mkdir -p /opt/airflow/stacd/database
+              cp /opt/airflow/airflow_db_mount/stacd_database.db /tmp/stacd_local.db 2>/dev/null || true
+              chmod 666 /tmp/stacd_local.db 2>/dev/null || true
+              ln -sf /tmp/stacd_local.db /opt/airflow/stacd/database/stacd_database.db 2>/dev/null || true
+
+              # Shared logs volume (same PVC subPath the webserver mounts) so the UI's log
+              # viewer can read task logs directly — LocalExecutor writes them from here.
+              mkdir -p /opt/airflow/logs
+              chmod -R 777 /opt/airflow/logs 2>/dev/null || true
+
+              echo "Starting Airflow Scheduler with dedicated PostgreSQL backend..."
+              # AIRFLOW_SCHEDULER_AUTO_RESPAWN (opt-in, default unset=off, same pattern
+              # as STACD_DB_CONN): the scheduler crashes outright (unhandled
+              # OperationalError) on a dead in-flight DB connection — e.g. a CNPG
+              # primary failover — rather than retrying. Without this, `exec` replaces
+              # this script's own PID, so a crash kills the whole container and
+              # recovery waits on Kubernetes' CrashLoopBackOff exponential delay (can be
+              # minutes). With it on, the container's own PID 1 stays this loop, so a
+              # crash only costs a few seconds, not a backoff climb. Left off by default
+              # since it's new and unproven over a real multi-week run — enable once
+              # confident, or just after an actual CNPG failover if you don't want the
+              # wait next time.
+              if [ "${AIRFLOW_SCHEDULER_AUTO_RESPAWN:-false}" = "true" ]; then
+                while true; do
+                  # setsid makes the scheduler the leader of its own process group
+                  # (pid == pgid), so on exit we can SIGKILL that whole group below —
+                  # without this, a crash can leave child workers (e.g. the log-server
+                  # gunicorn on :8793) orphaned and running, and the next respawn fails
+                  # to rebind their ports. Found by testing this exact loop, not assumed.
+                  setsid /opt/airflow/venv/bin/airflow scheduler &
+                  pid=$!
+                  wait "$pid"
+                  code=$?
+                  echo "Airflow scheduler exited with code ${code}, cleaning up and respawning in 5s..."
+                  kill -9 -- "-${pid}" 2>/dev/null || true
+                  sleep 5
+                done
+              else
+                exec /opt/airflow/venv/bin/airflow scheduler
+              fi
+          readinessProbe:
+            exec:
+              command:
+                - /bin/bash
+                - -c
+                - >-
+                  /opt/airflow/venv/bin/python3 -c "import sys, os, psycopg2; conn=psycopg2.connect(os.environ['AIRFLOW_PROBE_DSN']); cur=conn.cursor(); cur.execute(\"SELECT 1 FROM job WHERE job_type='SchedulerJob' AND state='running' AND hostname='$(hostname)' AND latest_heartbeat > NOW() - INTERVAL '30 seconds'\"); sys.exit(0 if cur.fetchone() else 1)"
+            initialDelaySeconds: 20
+            periodSeconds: 10
+            timeoutSeconds: 10
+            failureThreshold: 5
+          livenessProbe:
+            exec:
+              command:
+                - /bin/bash
+                - -c
+                - >-
+                  /opt/airflow/venv/bin/python3 -c "import sys, os, psycopg2; conn=psycopg2.connect(os.environ['AIRFLOW_PROBE_DSN']); cur=conn.cursor(); cur.execute(\"SELECT 1 FROM job WHERE job_type='SchedulerJob' AND state='running' AND hostname='$(hostname)' AND latest_heartbeat > NOW() - INTERVAL '60 seconds'\"); sys.exit(0 if cur.fetchone() else 1)"
+            initialDelaySeconds: 60
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 5
+          resources:
+            requests:
+              memory: "1Gi"
+              cpu: "500m"
+            limits:
+              memory: "4Gi"
+              cpu: "1"
+          volumeMounts:
+            - name: stacd-storage
+              mountPath: /opt/airflow/dags
+              subPath: airflow_dags
+            - name: stacd-storage
+              mountPath: /opt/airflow/airflow_db_mount
+              subPath: airflow_db
+            - name: stacd-storage
+              mountPath: /opt/airflow/logs
+              subPath: airflow_logs
+      volumes:
+        - name: stacd-storage
+          persistentVolumeClaim:
+            claimName: stacd-data
+---
+# Keep at least one scheduler running during node drains.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: airflow-scheduler-pdb
+  namespace: corestack
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: airflow-scheduler

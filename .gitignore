@@ -1,0 +1,18 @@
+# Built site
+site/
+
+# Python
+.venv/
+__pycache__/
+
+# Real secrets. Only *.example.yaml files go in the repo.
+manifests/secrets/*.yaml
+!manifests/secrets/*.example.yaml
+*.secret.yaml
+
+# Editor and OS files
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db

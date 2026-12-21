@@ -1,0 +1,274 @@
+# Daily backup of the whole cephfs filesystem (the NVMe tier) and the Postgres
+# databases onto the HDD tier (cephfs-hdd), with snapshot history.
+#
+# Layout on cephfs-hdd:
+#   /backups/ssd_tier_backup/              mirror of cephfs / (rsync --delete)
+#   /backups/ssd_tier_backup/.snap/<date>  history: one CephFS snapshot per good run
+#   /backups/postgres/<date>/              pg_dump -Fc of corestack_db, stacd_catalog,
+#                                          airflow and grafana, plus globals.sql
+#                                          (roles, without passwords)
+#   /backups/logs/                         run logs, ALERT.txt, success.log
+#
+# Each run (03:30 IST):
+#   1. Takes its own CephFS snapshot of cephfs / (/.snap/backup-<date>) and copies from
+#      that, so the copy is one consistent point in time. The snapshot is removed when
+#      the job exits. (The MGR snap_schedule module was tried first; it never fired.)
+#   2. rsync -aH --delete into the mirror, then checks: rsync exit code 0, at least
+#      1000 files, and no drop of more than half against the previous run.
+#   3. Snapshots the mirror, then dumps the databases from the read-only replica
+#      service as the read-only `backup` role and checks each dump with pg_restore --list.
+#   4. Only if all of that worked: retention (14 daily, 8 weekly, 6 monthly) for both
+#      the snapshots and the dumps, and a quota check (fails at 70% of the 10 TiB quota).
+# A failed run fails the Job (KubeJobFailed and StacdBackupJobFailed alerts) and
+# appends to logs/ALERT.txt. Nothing is pruned after a failed run.
+#
+# Restore: files from /backups/ssd_tier_backup/.snap/<date>/..., databases with
+# pg_restore from /backups/postgres/<date>/<db>.dump (paths on a cephfs-hdd mount).
+# Needs the Secret pg-backup-credentials in the corestack namespace (03-database).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: stacd-backup-script
+  namespace: corestack
+data:
+  backup.sh: |
+    #!/bin/sh
+    set -u
+    SRCROOT=/src
+    SNAPROOT=/srcsnap
+    B=/backup
+    MIRROR="$B/ssd_tier_backup"
+    PG="$B/postgres"
+    LOGS="$B/logs"
+    DATE=$(date +%Y-%m-%d)
+    LOG="$LOGS/backup-$DATE.log"
+    MIN_FILES=1000
+    QUOTA_WARN_PCT=70
+    DBS="corestack_db stacd_catalog airflow grafana"
+    PGHOST=${PGHOST:-postgres-ha-ro.storage.svc.cluster.local}
+    mkdir -p "$LOGS" "$MIRROR" "$PG"
+    exec >>"$LOG" 2>&1
+    fail() { echo "FAIL: $*"; echo "$(date): BACKUP FAILED: $* (see $LOG)" >> "$LOGS/ALERT.txt"; exit 1; }
+    echo "=== backup start $(date) ==="
+    apk add --no-cache rsync attr postgresql16-client >/dev/null || fail "could not install rsync/attr/postgresql16-client"
+
+    # 1. take our own snapshot of cephfs / (and drop leftovers of earlier crashed runs); removed on exit
+    for old in $(ls -1 "$SNAPROOT/.snap" 2>/dev/null | grep '^backup-'); do
+      echo "removing leftover snapshot $old"; rmdir "$SNAPROOT/.snap/$old" || fail "could not remove leftover snapshot $old"
+    done
+    SNAP="backup-$DATE"
+    mkdir "$SNAPROOT/.snap/$SNAP" || fail "could not create snapshot $SNAPROOT/.snap/$SNAP"
+    trap 'rmdir "$SNAPROOT/.snap/$SNAP" 2>/dev/null && echo "removed source snapshot $SNAP"' EXIT
+    echo "source snapshot: $SNAP (taken $(date))"
+    SRC="$SRCROOT/.snap/$SNAP/"
+    [ -d "$SRC" ] || fail "snapshot $SNAP not visible through the read-only mount at $SRC"
+    for d in corestack/stacd/corestack_code corestack/stacd/airflow_dags corestack/stacd/stacd_catalog_data corestack/geoserver; do
+      [ -d "$SRC$d" ] || fail "source looks wrong: $SRC$d missing"
+    done
+
+    # 2. copy + checks
+    RLOG="$LOGS/rsync-errors-$DATE.log"
+    # --exclude=/.snap: on CephFS .snap is virtual and never listed; the exclude only guards other filesystems
+    rsync -aH --delete --exclude=/.complete --exclude=/.snap "$SRC" "$MIRROR/" 2>"$RLOG"
+    RC=$?
+    echo "rsync rc=$RC"
+    [ "$RC" = 0 ] || fail "rsync rc=$RC: $(tail -3 "$RLOG")"
+    N=$(getfattr --only-values -n ceph.dir.rfiles "$MIRROR" 2>/dev/null || find "$MIRROR" -type f | wc -l)
+    echo "files in mirror: $N"
+    [ "$N" -ge "$MIN_FILES" ] || fail "mirror has only $N files"
+    P=$(sed -n 's/^files=//p' "$LOGS/.last-complete" 2>/dev/null)
+    if [ -n "$P" ] && [ "$N" -lt $((P / 2)) ]; then fail "mirror has $N files, previous run had $P (>50% drop)"; fi
+
+    # 3a. history point for the files
+    printf 'date=%s\nfiles=%s\nsource_snapshot=%s\nrsync_rc=%s\n' "$(date)" "$N" "$SNAP" "$RC" > "$MIRROR/.complete"
+    if [ -d "$MIRROR/.snap/$DATE" ]; then echo "snapshot $DATE exists already (re-run), keeping it"; else
+      mkdir "$MIRROR/.snap/$DATE" || fail "could not create snapshot $MIRROR/.snap/$DATE"; fi
+
+    # 3b. database dumps
+    WORK="$PG/.inprogress-$DATE"
+    rm -rf "$WORK"; mkdir -p "$WORK"
+    for db in $DBS; do
+      pg_dump -h "$PGHOST" -U "$PGUSER" -d "$db" -Fc -f "$WORK/$db.dump" || fail "pg_dump $db failed"
+      pg_restore --list "$WORK/$db.dump" > /dev/null || fail "dump of $db is not readable"
+      echo "dumped $db: $(du -k "$WORK/$db.dump" | cut -f1) KiB"
+    done
+    pg_dumpall -h "$PGHOST" -U "$PGUSER" -l stacd_catalog --globals-only --no-role-passwords -f "$WORK/globals.sql" \
+      || fail "pg_dumpall --globals-only failed"
+    rm -rf "$PG/$DATE"; mv "$WORK" "$PG/$DATE"
+
+    cp "$MIRROR/.complete" "$LOGS/.last-complete"
+    echo "$(date): backup OK -> $MIRROR/.snap/$DATE ($N files, source $SNAP), dumps $PG/$DATE" >> "$LOGS/success.log"
+
+    # 4. retention: newest 14, newest per ISO week for 8 weeks, newest per month for 6 months
+    keep_list() {   # stdin: dates newest first
+      L=$(cat)
+      echo "$L" | head -14
+      echo "$L" | while read s; do echo "$(date -d "$s" +%G-%V) $s"; done | awk '!seen[$1]++ {print $2}' | head -8
+      echo "$L" | while read s; do echo "${s%-*} $s"; done | awk '!seen[$1]++ {print $2}' | head -6
+    }
+    prune() {       # $1 dir, $2 remove command
+      ALL=$(ls -1 "$1" | grep -E '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' | sort -r)
+      KEEP=$(echo "$ALL" | keep_list)
+      for s in $ALL; do echo "$KEEP" | grep -qx "$s" || { echo "pruning $1/$s"; $2 "$1/$s"; }; done
+    }
+    prune "$MIRROR/.snap" rmdir
+    prune "$PG" "rm -rf"
+    find "$LOGS" -type f -name '*.log' -mtime +60 -delete
+
+    # quota usage of /backups (CephFS quotas do not count snapshot space; watch ceph df as well)
+    Q=$(getfattr --only-values -n ceph.quota.max_bytes "$B" 2>/dev/null)
+    U=$(getfattr --only-values -n ceph.dir.rbytes "$B" 2>/dev/null)
+    if [ -n "$Q" ] && [ "$Q" -gt 0 ] && [ -n "$U" ]; then
+      PCT=$((U * 100 / Q)); echo "/backups usage: $U of $Q bytes (${PCT}%)"
+      [ "$PCT" -lt "$QUOTA_WARN_PCT" ] || fail "/backups at ${PCT}% of its quota (limit ${QUOTA_WARN_PCT}%): raise the quota or prune"
+    fi
+    echo "=== backup done $(date) ==="
+---
+# Read-only view of the whole SSD tier (cephfs /) for the backup job.
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: cephfs-root-ro
+spec:
+  capacity: {storage: 4Ti}
+  accessModes: [ReadOnlyMany]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  claimRef: {namespace: corestack, name: cephfs-root-ro}
+  csi:
+    driver: cephfs.csi.ceph.com
+    volumeHandle: cephfs-root-ro
+    readOnly: true
+    nodeStageSecretRef: {name: csi-cephfs-secret, namespace: ceph-csi-cephfs}
+    volumeAttributes:
+      clusterID: "<CEPH_FSID>"
+      fsName: cephfs
+      staticVolume: "true"
+      rootPath: /
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: cephfs-root-ro
+  namespace: corestack
+spec:
+  accessModes: [ReadOnlyMany]
+  storageClassName: ""
+  volumeName: cephfs-root-ro
+  resources: {requests: {storage: 4Ti}}
+---
+# Writable view of cephfs /, used only to create and remove the job's own snapshot
+# (/.snap/backup-<date>). The copy itself reads through cephfs-root-ro.
+# client.csi needs the 's' (snapshot) cap on cephfs for this.
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: cephfs-root-snap
+spec:
+  capacity: {storage: 4Ti}
+  accessModes: [ReadWriteMany]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  claimRef: {namespace: corestack, name: cephfs-root-snap}
+  csi:
+    driver: cephfs.csi.ceph.com
+    volumeHandle: cephfs-root-snap
+    nodeStageSecretRef: {name: csi-cephfs-secret, namespace: ceph-csi-cephfs}
+    volumeAttributes:
+      clusterID: "<CEPH_FSID>"
+      fsName: cephfs
+      staticVolume: "true"
+      rootPath: /
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: cephfs-root-snap
+  namespace: corestack
+spec:
+  accessModes: [ReadWriteMany]
+  storageClassName: ""
+  volumeName: cephfs-root-snap
+  resources: {requests: {storage: 4Ti}}
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: hdd-backups
+spec:
+  capacity: {storage: 10Ti}
+  accessModes: [ReadWriteMany]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  claimRef: {namespace: corestack, name: hdd-backups}
+  csi:
+    driver: cephfs.csi.ceph.com
+    volumeHandle: hdd-backups
+    nodeStageSecretRef: {name: csi-cephfs-secret, namespace: ceph-csi-cephfs}
+    volumeAttributes:
+      clusterID: "<CEPH_FSID>"
+      fsName: cephfs-hdd
+      staticVolume: "true"
+      rootPath: /backups
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: hdd-backups
+  namespace: corestack
+spec:
+  accessModes: [ReadWriteMany]
+  storageClassName: ""
+  volumeName: hdd-backups
+  resources: {requests: {storage: 10Ti}}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: stacd-backup
+  namespace: corestack
+spec:
+  schedule: "30 3 * * *"
+  timeZone: Asia/Kolkata
+  suspend: false
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 5
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 21600
+      template:
+        metadata:
+          labels: {app: stacd-backup}
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: backup
+              image: alpine:3.20
+              command: ["sh", "/script/backup.sh"]
+              env:
+                - {name: http_proxy, value: "http://<PROXY>/"}
+                - {name: https_proxy, value: "http://<PROXY>/"}
+                # POSIX form: alpine has no tzdata, so "Asia/Kolkata" would silently mean UTC
+                - {name: TZ, value: "IST-5:30"}
+                - {name: PGUSER, valueFrom: {secretKeyRef: {name: pg-backup-credentials, key: username}}}
+                - {name: PGPASSWORD, valueFrom: {secretKeyRef: {name: pg-backup-credentials, key: password}}}
+              resources:
+                requests: {cpu: 100m, memory: 256Mi}
+                limits: {cpu: "2", memory: 4Gi}
+              volumeMounts:
+                - {name: src, mountPath: /src, readOnly: true}
+                - {name: srcsnap, mountPath: /srcsnap}      # only for mkdir/rmdir in /srcsnap/.snap
+                - {name: backup, mountPath: /backup}
+                - {name: script, mountPath: /script}
+          volumes:
+            - name: src
+              persistentVolumeClaim: {claimName: cephfs-root-ro, readOnly: true}
+            - name: srcsnap
+              persistentVolumeClaim: {claimName: cephfs-root-snap}
+            - name: backup
+              persistentVolumeClaim: {claimName: hdd-backups}
+            - name: script
+              configMap: {name: stacd-backup-script}

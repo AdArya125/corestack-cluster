@@ -1,0 +1,43 @@
+# Ceph dashboard behind the cluster ingress (route in 08-ingress-nginx/routes.yaml).
+#
+# The dashboard runs inside the ceph-mgr daemons on the hosts (cephadm), not in
+# Kubernetes, so this is a Service without a selector plus a hand-written
+# EndpointSlice listing the MGR hosts' storage-network addresses. List every host
+# that runs a MGR; only the active one serves the UI and the ingress skips the
+# standby (see the annotations on the route). Update the list if MGR placement changes.
+#
+# Dashboard settings this relies on (ceph config set mgr ...):
+#   mgr/dashboard/url_prefix              ceph-dashboard   (no path rewrite needed)
+#   mgr/dashboard/standby_behaviour       error
+#   mgr/dashboard/standby_error_status_code 503
+#   mgr/dashboard/ssl                     false, server_port 8080
+# ssl is off because over plain http browsers drop the Secure login cookie and
+# every request after login fails with 401. Traffic from the ingress to the MGR
+# stays on the private storage network.
+apiVersion: v1
+kind: Service
+metadata:
+  name: ceph-dashboard
+  namespace: monitoring
+spec:
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+      protocol: TCP
+---
+apiVersion: discovery.k8s.io/v1
+kind: EndpointSlice
+metadata:
+  name: ceph-dashboard-mgr
+  namespace: monitoring
+  labels:
+    kubernetes.io/service-name: ceph-dashboard
+addressType: IPv4
+ports:
+  - name: http
+    port: 8080
+    protocol: TCP
+endpoints:
+  - addresses: ["<MGR_IP_1>"]
+  - addresses: ["<MGR_IP_2>"]

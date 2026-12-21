@@ -1,0 +1,291 @@
+# Airflow webserver, one per node. Besides the Airflow UI (8080) each pod also
+# serves the STACD browser (8081), the STAC browser (8082) and the catalog
+# server (8002); the ingress routes /airflow, /stacd, /stac and /catalog here.
+# Needs the Secrets airflow-credentials and stacd-db-credentials
+# (see manifests/secrets/).
+#
+# The startup script below is kept exactly as it runs on the cluster,
+# including its comments.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: airflow-webserver
+  namespace: corestack
+  labels:
+    app: airflow-webserver
+spec:
+  replicas: 3   # one per node (see topologySpreadConstraints)
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: airflow-webserver
+  template:
+    metadata:
+      labels:
+        app: airflow-webserver
+    spec:
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels:
+              app: airflow-webserver
+          matchLabelKeys: [pod-template-hash]   # ignore pods from the previous rollout
+      containers:
+        - name: airflow-container
+          image: aditya671/corestack-stacd-airflow:k8s
+          # The :k8s tag is reused for every rebuild, so always pull. With
+          # IfNotPresent a node keeps running whatever copy it cached first.
+          imagePullPolicy: Always
+          envFrom:
+            - configMapRef:
+                name: airflow-stacd-config
+          env:
+            - name: AIRFLOW__WEBSERVER__BASE_URL
+              value: "http://<PUBLIC_HOST>/airflow"
+            - name: AIRFLOW__WEBSERVER__ENABLE_PROXY_FIX
+              value: "True"
+            - name: AIRFLOW__WEBSERVER__PROXY_FIX_X_FOR
+              value: "1"
+            - name: AIRFLOW__WEBSERVER__PROXY_FIX_X_PROTO
+              value: "1"
+            - name: AIRFLOW__WEBSERVER__PROXY_FIX_X_HOST
+              value: "1"
+            - name: AIRFLOW__WEBSERVER__PROXY_FIX_X_PORT
+              value: "1"
+            - name: AIRFLOW__WEBSERVER__PROXY_FIX_X_PREFIX
+              value: "1"
+            # Connection string for the airflow database on the CNPG cluster.
+            - name: AIRFLOW__DATABASE__SQL_ALCHEMY_CONN
+              valueFrom:
+                secretKeyRef:
+                  name: airflow-credentials
+                  key: sql-alchemy-conn
+            - name: AIRFLOW__DATABASE__SQL_ALCHEMY_POOL_RECYCLE
+              value: "120"
+            - name: AIRFLOW__CORE__EXECUTOR
+              value: "LocalExecutor"
+            # Skip parsing Airflow's ~75 bundled example DAGs on every scan.
+            - name: AIRFLOW__CORE__LOAD_EXAMPLES
+              value: "False"
+            # Token the DAGs use to call the Corestack backend (Airflow Variable CORESTACK_AUTH_TOKEN).
+            - name: AIRFLOW_VAR_CORESTACK_AUTH_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: airflow-credentials
+                  key: auth-token
+            - name: AIRFLOW_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: airflow-credentials
+                  key: admin-password
+            - name: AIRFLOW_PROBE_DSN
+              valueFrom:
+                secretKeyRef:
+                  name: airflow-credentials
+                  key: probe-dsn
+            # Same values as the scheduler. The webserver runs no tasks, but keeping
+            # the two in step avoids confusing differences in the UI.
+            - name: AIRFLOW__CORE__PARALLELISM
+              value: "64"
+            - name: AIRFLOW__CORE__MAX_ACTIVE_TASKS_PER_DAG
+              value: "32"
+            - name: AIRFLOW__CORE__MAX_ACTIVE_RUNS_PER_DAG
+              value: "24"
+            # STACD catalog database on the CNPG cluster (see scheduler.yaml).
+            - name: STACD_DB_CONN
+              valueFrom:
+                secretKeyRef:
+                  name: stacd-db-credentials
+                  key: stacd-db-conn
+          command:
+            - /bin/bash
+            - -c
+          args:
+            - |
+              export CATALOG_URL="${PUBLIC_BASE_URL}/catalog/catalog.json"
+              export CATALOG_BASE_URL="${PUBLIC_BASE_URL}/catalog"
+              export STAC_BROWSER_URL="${PUBLIC_BASE_URL}/stac"
+              export STACD_BROWSER_URL="${PUBLIC_BASE_URL}/stacd"
+
+              echo "Running Airflow DB migrations (idempotent, safe if schema already exists)..."
+              /opt/airflow/venv/bin/airflow db migrate
+
+              mkdir -p /opt/airflow/stacd/database
+              cp /opt/airflow/airflow_db_mount/stacd_database.db /tmp/stacd_local.db 2>/dev/null || true
+              chmod 666 /tmp/stacd_local.db 2>/dev/null || true
+              ln -sf /tmp/stacd_local.db /opt/airflow/stacd/database/stacd_database.db 2>/dev/null || true
+
+              # Ensure local log directory exists and is writeable
+              mkdir -p /opt/airflow/logs
+              chmod -R 777 /opt/airflow/logs 2>/dev/null || true
+
+              # Merge STAC/STACD browser assets (js/css/img) into a shared namespace.
+              # Both bundles hardcode their webpack public path to "/" (a.p="/") with no
+              # runtime override hook, so dynamically-loaded chunks (code-split routes,
+              # not the ones declared in index.html) always request /js/<file> etc. at
+              # the domain root, regardless of whether the page is /stac/ or /stacd/ —
+              # there's no way for the ingress to tell which app such a request belongs
+              # to from the URL alone. Verified safe to merge: every filename that
+              # differs between the two builds has a unique content-hash suffix (so full
+              # filenames never collide), and every filename that matches is byte-identical
+              # (checked via size) — so symlinking each app's unique files into the
+              # other's directory makes both directories complete supersets with zero
+              # risk of one app serving the other's content under the same name.
+              for subdir in js css img; do
+                stac_files=$(ls "/opt/airflow/browsers/stac-browser/dist/$subdir/" 2>/dev/null)
+                stacd_files=$(ls "/opt/airflow/browsers/stacd-browser/dist/$subdir/" 2>/dev/null)
+                for f in $stacd_files; do
+                  [ -e "/opt/airflow/browsers/stac-browser/dist/$subdir/$f" ] || ln -sf "/opt/airflow/browsers/stacd-browser/dist/$subdir/$f" "/opt/airflow/browsers/stac-browser/dist/$subdir/$f"
+                done
+                for f in $stac_files; do
+                  [ -e "/opt/airflow/browsers/stacd-browser/dist/$subdir/$f" ] || ln -sf "/opt/airflow/browsers/stac-browser/dist/$subdir/$f" "/opt/airflow/browsers/stacd-browser/dist/$subdir/$f"
+                done
+              done
+
+              # Start STACD background services (roles DB, access requests, browsers, catalog server)
+              (
+                /opt/airflow/venv/bin/python3 /opt/airflow/stacd/database/init_stacd_roles.py >/dev/null 2>&1 || true
+                /opt/airflow/venv/bin/python3 /opt/airflow/stacd/database/init_access_requests.py >/dev/null 2>&1 || true
+                /opt/airflow/venv/bin/airflow roles create CoreStack_Op Drone_Op BioAcoustic_Op >/dev/null 2>&1 || true
+
+                # Generate dynamic browser runtime config.
+                # NOTE: env.js / window.__ENV__ is NOT read by this bundle (confirmed
+                # by inspecting app.<hash>.js — zero references to __ENV__ anywhere).
+                # Kept here in case a future rebuild of the browser bundle reads it,
+                # but the mechanism actually in effect is config.js, just below.
+                for f in /opt/airflow/browsers/stac-browser/dist/env.js /opt/airflow/browsers/stacd-browser/dist/env.js; do
+                  printf '%s\n' \
+                    'window.__ENV__ = window.__ENV__ || {};' \
+                    'window.__ENV__.CATALOG_URL = (window.location.origin || "") + "/catalog/catalog.json";' \
+                    > "$f"
+                done
+
+                # This is the config mechanism the bundle actually reads: app.<hash>.js
+                # does `Object.assign(<compiled-in defaults>, {}, window.STAC_BROWSER_CONFIG)`,
+                # where the compiled-in default has catalogUrl hardcoded to
+                # "http://localhost:8002/catalog.json" (a dev-only value, unreachable for
+                # any real visitor). config.js isn't referenced by the built index.html at
+                # all, so the corestack-ingress-stac/-stacd Ingresses inject a
+                # <script src=".../config.js"> tag via sub_filter to actually load it.
+                # pathPrefix must also be set per-app (default "/"). The bundle uses
+                # HTML5 History-mode routing (historyMode:"history") and reads the
+                # current URL path to decide what to navigate to; without pathPrefix
+                # telling it where ITS OWN base actually is, it misreads the /stac or
+                # /stacd segment of its own serving path as a catalog navigation
+                # target and tries to fetch e.g. /catalog/stacd as a child collection —
+                # this was the exact "Request URL: .../catalog/stacd, 404" bug.
+                printf '%s\n' \
+                  'window.STAC_BROWSER_CONFIG = {' \
+                  '  catalogUrl: (window.location.origin || "") + "/catalog/catalog.json",' \
+                  '  pathPrefix: "/stac/"' \
+                  '};' \
+                  > /opt/airflow/browsers/stac-browser/dist/config.js
+                printf '%s\n' \
+                  'window.STAC_BROWSER_CONFIG = {' \
+                  '  catalogUrl: (window.location.origin || "") + "/catalog/catalog.json",' \
+                  '  pathPrefix: "/stacd/"' \
+                  '};' \
+                  > /opt/airflow/browsers/stacd-browser/dist/config.js
+
+                (cd /opt/airflow/browsers/stacd-browser/dist && python3 -m http.server 8081 >/dev/null 2>&1 &)
+                (cd /opt/airflow/browsers/stac-browser/dist && python3 -m http.server 8082 >/dev/null 2>&1 &)
+                (export CATALOG_BASE_URL="/catalog" CATALOG_OUTPUT_DIR="/opt/airflow/stacd_catalog" DB_PATH=/tmp/stacd_local.db && python3 /opt/airflow/stacd/catalog_server.py >/dev/null 2>&1 &)
+              ) &
+
+              # Automatic background task for user credentials and permission sync
+              (
+                sleep 5
+                echo "Syncing admin user credentials and DAG permissions in PostgreSQL..."
+                /opt/airflow/venv/bin/airflow users create --username admin --firstname Admin --lastname User --email admin@example.com --role Admin --password "$AIRFLOW_ADMIN_PASSWORD" >/dev/null 2>&1 || true
+                /opt/airflow/venv/bin/airflow users reset-password --username admin --password "$AIRFLOW_ADMIN_PASSWORD" >/dev/null 2>&1 || true
+                /opt/airflow/venv/bin/airflow roles create stacd >/dev/null 2>&1 || true
+                /opt/airflow/venv/bin/airflow users add-role --username admin --role stacd >/dev/null 2>&1 || true
+                /opt/airflow/venv/bin/airflow variables set CORESTACK_AUTH_TOKEN "$AIRFLOW_VAR_CORESTACK_AUTH_TOKEN" >/dev/null 2>&1 || true
+                /opt/airflow/venv/bin/python3 /opt/airflow/stacd/database/sync_dag_permissions.py >/dev/null 2>&1 || true
+                touch /tmp/airflow_initialized
+                echo "Dedicated PostgreSQL Airflow initialization complete."
+              ) &
+
+              echo "Starting Airflow Webserver with dedicated PostgreSQL backend..."
+              exec /opt/airflow/venv/bin/airflow webserver
+          ports:
+            - name: airflow
+              containerPort: 8080
+            - name: stacd
+              containerPort: 8081
+            - name: stac
+              containerPort: 8082
+            - name: catalog
+              containerPort: 8002
+          readinessProbe:
+            exec:
+              command:
+                - /bin/bash
+                - -c
+                - >-
+                  test -f /tmp/airflow_initialized &&
+                  /opt/airflow/venv/bin/python3 -c "import sys, os, psycopg2; conn=psycopg2.connect(os.environ['AIRFLOW_PROBE_DSN']); cur=conn.cursor(); cur.execute(\"SELECT 1 FROM job WHERE job_type='SchedulerJob' AND state='running' AND latest_heartbeat > NOW() - INTERVAL '30 seconds'\"); sys.exit(0 if cur.fetchone() else 1)"
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            timeoutSeconds: 10
+            failureThreshold: 5
+          livenessProbe:
+            httpGet:
+              path: /airflow/health
+              port: 8080
+            initialDelaySeconds: 30
+            periodSeconds: 15
+            timeoutSeconds: 10
+            failureThreshold: 5
+          resources:
+            requests:
+              memory: "512Mi"
+              cpu: "250m"
+            limits:
+              memory: "2Gi"
+              cpu: "500m"
+          volumeMounts:
+            - name: stacd-storage
+              mountPath: /opt/airflow/stacd_catalog
+              subPath: stacd_catalog_data
+            - name: stacd-storage
+              mountPath: /opt/airflow/airflow_db_mount
+              subPath: airflow_db
+            - name: stacd-storage
+              mountPath: /opt/airflow/dags
+              subPath: airflow_dags
+            - name: stacd-storage
+              mountPath: /opt/airflow/logs
+              subPath: airflow_logs
+      volumes:
+        - name: stacd-storage
+          persistentVolumeClaim:
+            claimName: stacd-data
+---
+# One Service for all four ports. The ingress routes /airflow, /stacd, /stac,
+# /catalog and the shared /js, /css, /img paths to it (08-ingress-nginx/routes.yaml).
+apiVersion: v1
+kind: Service
+metadata:
+  name: airflow-service
+  namespace: corestack
+spec:
+  type: ClusterIP
+  selector:
+    app: airflow-webserver
+  ports:
+    - name: airflow
+      port: 8080
+      targetPort: 8080
+    - name: stacd
+      port: 8081
+      targetPort: 8081
+    - name: stac
+      port: 8082
+      targetPort: 8082
+    - name: catalog
+      port: 8002
+      targetPort: 8002

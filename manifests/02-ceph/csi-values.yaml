@@ -1,0 +1,50 @@
+# Helm values for ceph-csi-cephfs (chart 3.18.2), which lets Kubernetes use the
+# CephFS filesystems of the cephadm-managed Ceph cluster. The chart also creates
+# the default `cephfs` StorageClass (storageClass below).
+#
+# Install, from a host with the ceph CLI and kubectl:
+#   helm repo add ceph-csi https://ceph.github.io/csi-charts
+#   kubectl create namespace ceph-csi-cephfs
+#   kubectl -n ceph-csi-cephfs create secret generic csi-cephfs-secret \
+#     --from-literal=userID=csi  --from-literal=userKey="$(ceph auth get-key client.csi)" \
+#     --from-literal=adminID=csi --from-literal=adminKey="$(ceph auth get-key client.csi)"
+#   helm upgrade --install ceph-csi-cephfs ceph-csi/ceph-csi-cephfs --version 3.18.2 \
+#     -n ceph-csi-cephfs -f csi-values.yaml
+# The key is read straight from Ceph, so it never sits in a file. On kernel 6.8,
+# client.csi needs an AES-128 key: the kernel client cannot use the AES-256 keys
+# newer Ceph releases create by default (see the Distributed storage page).
+#
+# <CEPH_FSID> is the output of `ceph fsid`. The monitors are listed on the storage
+# network, port 6789 (msgr v1), which is what the kernel client uses.
+
+csiConfig:
+  - clusterID: "<CEPH_FSID>"
+    monitors:
+      - "<MON_IP_1>:6789"
+      - "<MON_IP_2>:6789"
+      - "<MON_IP_3>:6789"
+    cephFS:
+      subvolumeGroup: "csi"
+
+provisioner:
+  replicaCount: 2
+
+storageClass:
+  create: true
+  name: cephfs
+  clusterID: "<CEPH_FSID>"
+  fsName: cephfs
+  # file data goes to the erasure-coded (2+1) data pool
+  pool: cephfs.cephfs.data-ec
+  mounter: kernel
+  provisionerSecret: csi-cephfs-secret
+  controllerExpandSecret: csi-cephfs-secret
+  nodeStageSecret: csi-cephfs-secret
+  # Retain: deleting a PVC never deletes its data. Remove released volumes by hand with
+  #   ceph fs subvolume rm cephfs <name> csi
+  reclaimPolicy: Retain
+  allowVolumeExpansion: true
+
+secret:
+  create: false
+  name: csi-cephfs-secret

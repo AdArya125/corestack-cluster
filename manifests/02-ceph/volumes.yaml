@@ -1,0 +1,70 @@
+# Static CephFS volumes for the corestack namespace. Each one points at a fixed
+# directory in the cephfs filesystem instead of a generated subvolume, so the same
+# files can also be reached from a host mount (/mnt/cephfs/corestack/...):
+#   corestack/stacd-data      -> /corestack/stacd      code, DAGs, catalog, logs
+#   corestack/geoserver-data  -> /corestack/geoserver  GeoServer data directory
+# The directories must exist before the pods start (create them from a host mount).
+# Retain: deleting the PVC or PV never touches the data. Static volumes authenticate
+# with userID/userKey from ceph-csi-cephfs/csi-cephfs-secret.
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: corestack-stacd-data
+spec:
+  capacity: {storage: 2Ti}
+  accessModes: [ReadWriteMany]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  claimRef: {namespace: corestack, name: stacd-data}
+  csi:
+    driver: cephfs.csi.ceph.com
+    volumeHandle: corestack-stacd-data
+    nodeStageSecretRef: {name: csi-cephfs-secret, namespace: ceph-csi-cephfs}
+    volumeAttributes:
+      clusterID: "<CEPH_FSID>"
+      fsName: cephfs
+      staticVolume: "true"
+      rootPath: /corestack/stacd
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: stacd-data
+  namespace: corestack
+spec:
+  accessModes: [ReadWriteMany]
+  storageClassName: ""
+  volumeName: corestack-stacd-data
+  resources: {requests: {storage: 2Ti}}
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: corestack-geoserver-data
+spec:
+  capacity: {storage: 50Gi}
+  # ReadWriteMany is fine on CephFS; GeoServer itself runs a single replica.
+  accessModes: [ReadWriteMany]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  claimRef: {namespace: corestack, name: geoserver-data}
+  csi:
+    driver: cephfs.csi.ceph.com
+    volumeHandle: corestack-geoserver-data
+    nodeStageSecretRef: {name: csi-cephfs-secret, namespace: ceph-csi-cephfs}
+    volumeAttributes:
+      clusterID: "<CEPH_FSID>"
+      fsName: cephfs
+      staticVolume: "true"
+      rootPath: /corestack/geoserver
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: geoserver-data
+  namespace: corestack
+spec:
+  accessModes: [ReadWriteMany]
+  storageClassName: ""
+  volumeName: corestack-geoserver-data
+  resources: {requests: {storage: 50Gi}}

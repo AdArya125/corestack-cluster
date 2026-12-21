@@ -1,0 +1,11 @@
+# Small layer on top of the image built from the upstream backend's Dockerfile.
+# Upstream's environment.yml pins geopandas 0.14.1, but the code (computing/misc/nrega.py
+# and six other places) calls GeoDataFrame.union_all(), which needs geopandas 1.0 or later.
+# Drop this layer once upstream moves to geopandas 1.x.
+# Build on a node, then push to the cluster registry:
+#   docker build -f Dockerfile.geopandas1 -t localhost:31500/corestack-backend:fd6672b7-gpd114 .
+#   docker push localhost:31500/corestack-backend:fd6672b7-gpd114
+ARG BASE=localhost:31500/corestack-backend:fd6672b7
+FROM ${BASE}
+RUN /opt/conda/envs/corestackenv/bin/pip install --no-cache-dir "geopandas==1.1.4" "pyogrio==0.13.0" \
+ && /opt/conda/envs/corestackenv/bin/python -c "import geopandas, pyogrio; print('geopandas', geopandas.__version__, 'pyogrio', pyogrio.__version__)"

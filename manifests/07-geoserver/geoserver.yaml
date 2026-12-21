@@ -1,0 +1,95 @@
+# GeoServer, the same image the upstream backend's docker-compose.yml uses.
+# The backend publishes layers to it through the geoserver Service
+# (GEOSERVER_URL in 05-backend), with the same admin credentials set here.
+# Data directory: the geoserver-data volume on CephFS (02-ceph/volumes.yaml).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: geoserver
+  namespace: corestack
+  labels:
+    app: geoserver
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: geoserver
+  template:
+    metadata:
+      labels:
+        app: geoserver
+    spec:
+      containers:
+        - name: geoserver
+          image: docker.osgeo.org/geoserver:2.25.2
+          imagePullPolicy: IfNotPresent
+          env:
+            # Must match GEOSERVER_USERNAME/GEOSERVER_PASSWORD in the backend.
+            - name: GEOSERVER_ADMIN_USER
+              value: "admin"
+            - name: GEOSERVER_ADMIN_PASSWORD
+              value: "<GEOSERVER_PASSWORD>"
+            - name: GEOSERVER_DATA_DIR
+              value: "/opt/geoserver_data"
+            - name: INITIAL_MEMORY
+              value: "512M"
+            - name: MAXIMUM_MEMORY
+              value: "1536M"
+          ports:
+            - name: http
+              containerPort: 8080
+          # Probes use the REST API: the admin UI (/geoserver/web/) keeps redirecting
+          # a client without a session cookie. The header is
+          # "Basic " + base64("admin:<password>").
+          readinessProbe:
+            httpGet:
+              path: /geoserver/rest/about/version.json
+              port: 8080
+              httpHeaders:
+                - name: Authorization
+                  value: "Basic <GEOSERVER_BASIC_AUTH>"
+            initialDelaySeconds: 45
+            periodSeconds: 10
+            timeoutSeconds: 10
+            failureThreshold: 10
+          livenessProbe:
+            httpGet:
+              path: /geoserver/rest/about/version.json
+              port: 8080
+              httpHeaders:
+                - name: Authorization
+                  value: "Basic <GEOSERVER_BASIC_AUTH>"
+            initialDelaySeconds: 90
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 5
+          resources:
+            requests:
+              memory: "768Mi"
+              cpu: "250m"
+            limits:
+              memory: "2Gi"
+              cpu: "1"
+          volumeMounts:
+            - name: geoserver-data
+              mountPath: /opt/geoserver_data
+      volumes:
+        - name: geoserver-data
+          persistentVolumeClaim:
+            claimName: geoserver-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: geoserver
+  namespace: corestack
+spec:
+  type: ClusterIP
+  selector:
+    app: geoserver
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080

@@ -1,0 +1,283 @@
+# Every Ingress on the cluster, in one file, so the full path -> service table is
+# in one place and path clashes are easy to spot. All routes are plain HTTP on the
+# node addresses; there is no host-based routing.
+#
+#   /airflow              airflow-service:8080   Airflow UI
+#   /js /css /img         airflow-service:8082   files shared by the STAC and STACD browsers
+#   /stac                 airflow-service:8082   STAC browser
+#   /stacd                airflow-service:8081   STACD browser
+#   /catalog              airflow-service:8002   STAC catalog JSON
+#   /geoserver            geoserver:8080         GeoServer
+#   /grafana              monitoring-grafana:80  Grafana
+#   /ceph-dashboard       ceph-dashboard:8080    Ceph dashboard (runs on the Ceph MGR hosts)
+
+# ============================================================================
+# Airflow, STAC/STACD browsers and catalog (namespace corestack)
+# ============================================================================
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: corestack-ingress-airflow
+  namespace: corestack
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "300"
+    nginx.ingress.kubernetes.io/proxy-body-size: "500m"
+    nginx.ingress.kubernetes.io/proxy-http-version: "1.1"
+    nginx.ingress.kubernetes.io/use-forwarded-headers: "true"
+spec:
+  ingressClassName: nginx
+  rules:
+    - http:
+        paths:
+          - path: /airflow
+            pathType: Prefix
+            backend:
+              service:
+                name: airflow-service
+                port:
+                  number: 8080
+
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: corestack-ingress-browser-shared-assets
+  namespace: corestack
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "300"
+    nginx.ingress.kubernetes.io/use-forwarded-headers: "true"
+spec:
+  # Both browser bundles load some of their files from the site root
+  # (for example /js/6886.e3b86874.js), not from under /stac or /stacd. The webserver
+  # merges both apps' js/css/img folders at startup, so one backend can serve them.
+  ingressClassName: nginx
+  rules:
+    - http:
+        paths:
+          - path: /js
+            pathType: Prefix
+            backend:
+              service:
+                name: airflow-service
+                port:
+                  number: 8082
+          - path: /css
+            pathType: Prefix
+            backend:
+              service:
+                name: airflow-service
+                port:
+                  number: 8082
+          - path: /img
+            pathType: Prefix
+            backend:
+              service:
+                name: airflow-service
+                port:
+                  number: 8082
+
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: corestack-ingress-stac
+  namespace: corestack
+  annotations:
+    nginx.ingress.kubernetes.io/rewrite-target: /$2
+    nginx.ingress.kubernetes.io/use-regex: "true"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "300"
+    nginx.ingress.kubernetes.io/proxy-body-size: "500m"
+    nginx.ingress.kubernetes.io/use-forwarded-headers: "true"
+    # The snippet adds a <script src="/stac/config.js"> tag to the page. The built
+    # bundle has catalogUrl hard-coded to http://localhost:8002/catalog.json and its
+    # index.html never loads config.js (written by the webserver at startup), so
+    # without this the browser cannot find the catalog. It also stops browsers
+    # caching env.js.
+    nginx.ingress.kubernetes.io/configuration-snippet: |
+      if ($uri ~ "env\.js$") {
+        add_header Cache-Control "no-store, no-cache, must-revalidate" always;
+        add_header Pragma "no-cache" always;
+      }
+      sub_filter '<title>STAC Browser</title>' '<title>STAC Browser</title><script src="/stac/config.js"></script>';
+      sub_filter_once off;
+      proxy_set_header Accept-Encoding "";
+spec:
+  ingressClassName: nginx
+  rules:
+    - http:
+        paths:
+          - path: /stac(/|$)(.*)
+            pathType: ImplementationSpecific
+            backend:
+              service:
+                name: airflow-service
+                port:
+                  number: 8082
+
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: corestack-ingress-stacd
+  namespace: corestack
+  annotations:
+    nginx.ingress.kubernetes.io/rewrite-target: /$2
+    nginx.ingress.kubernetes.io/use-regex: "true"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "300"
+    nginx.ingress.kubernetes.io/proxy-body-size: "500m"
+    nginx.ingress.kubernetes.io/use-forwarded-headers: "true"
+    # Same config.js injection as corestack-ingress-stac.
+    nginx.ingress.kubernetes.io/configuration-snippet: |
+      if ($uri ~ "env\.js$") {
+        add_header Cache-Control "no-store, no-cache, must-revalidate" always;
+        add_header Pragma "no-cache" always;
+      }
+      sub_filter '<title>STACD Browser</title>' '<title>STACD Browser</title><script src="/stacd/config.js"></script>';
+      sub_filter_once off;
+      proxy_set_header Accept-Encoding "";
+spec:
+  ingressClassName: nginx
+  rules:
+    - http:
+        paths:
+          - path: /stacd(/|$)(.*)
+            pathType: ImplementationSpecific
+            backend:
+              service:
+                name: airflow-service
+                port:
+                  number: 8081
+
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: corestack-ingress-catalog
+  namespace: corestack
+  annotations:
+    nginx.ingress.kubernetes.io/rewrite-target: /$2
+    nginx.ingress.kubernetes.io/use-regex: "true"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "300"
+    nginx.ingress.kubernetes.io/proxy-body-size: "500m"
+    nginx.ingress.kubernetes.io/use-forwarded-headers: "true"
+    # CORS: any site may read the catalog JSON.
+    nginx.ingress.kubernetes.io/enable-cors: "true"
+    nginx.ingress.kubernetes.io/cors-allow-origin: "*"
+    nginx.ingress.kubernetes.io/cors-allow-methods: "GET, OPTIONS"
+    nginx.ingress.kubernetes.io/cors-allow-headers: "DNT,User-Agent,X-Requested-With,If-Modified-Since,Cache-Control,Content-Type,Range"
+spec:
+  ingressClassName: nginx
+  rules:
+    - http:
+        paths:
+          - path: /catalog(/|$)(.*)
+            pathType: ImplementationSpecific
+            backend:
+              service:
+                name: airflow-service
+                port:
+                  number: 8002
+
+---
+# ============================================================================
+# GeoServer (namespace corestack)
+# ============================================================================
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: geoserver-ogc-ingress
+  namespace: corestack
+  annotations:
+    # The whole /geoserver path: web admin, REST API and OGC services (WMS, WFS, ...).
+    nginx.ingress.kubernetes.io/use-forwarded-headers: "true"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "300"
+    nginx.ingress.kubernetes.io/proxy-body-size: "0"
+spec:
+  ingressClassName: nginx
+  rules:
+    - http:
+        paths:
+          - path: /geoserver
+            pathType: Prefix
+            backend:
+              service:
+                name: geoserver
+                port:
+                  number: 8080
+
+---
+# ============================================================================
+# Grafana (namespace monitoring)
+# ============================================================================
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: grafana-ingress
+  namespace: monitoring
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "300"
+    nginx.ingress.kubernetes.io/use-forwarded-headers: "true"
+spec:
+  ingressClassName: nginx
+  rules:
+    - http:
+        paths:
+          - path: /grafana
+            pathType: Prefix
+            backend:
+              service:
+                name: monitoring-grafana
+                port:
+                  number: 80
+
+---
+# ============================================================================
+# Ceph dashboard (namespace monitoring; Service and endpoints in 02-ceph/dashboard.yaml)
+# ============================================================================
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: ceph-dashboard-ingress
+  namespace: monitoring
+  annotations:
+    # Only the active MGR serves the dashboard; the standby answers 503, so nginx
+    # moves on to the next endpoint. non_idempotent extends that to POST (the login);
+    # this is safe because the standby rejects the request before handling it.
+    nginx.ingress.kubernetes.io/proxy-next-upstream: "error timeout http_503 non_idempotent"
+    nginx.ingress.kubernetes.io/proxy-next-upstream-tries: "2"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "120"
+spec:
+  ingressClassName: nginx
+  rules:
+    - http:
+        paths:
+          - path: /ceph-dashboard
+            pathType: Prefix
+            backend:
+              service:
+                name: ceph-dashboard
+                port:
+                  number: 8080
+---
+# /ceph-dashboard without the trailing slash: the dashboard returns 404 for it, so redirect.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: ceph-dashboard-redirect
+  namespace: monitoring
+  annotations:
+    # A snippet, because the temporal-redirect annotation with a relative target was
+    # ignored by this controller version.
+    nginx.ingress.kubernetes.io/configuration-snippet: "return 302 /ceph-dashboard/;"
+spec:
+  ingressClassName: nginx
+  rules:
+    - http:
+        paths:
+          - path: /ceph-dashboard
+            pathType: Exact
+            backend:
+              service:
+                name: ceph-dashboard
+                port:
+                  number: 8080

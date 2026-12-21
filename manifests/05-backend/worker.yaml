@@ -1,0 +1,94 @@
+# Corestack backend Celery worker, one pod per node, consuming the nrm queue from
+# RabbitMQ. Same image, code volume and settings as the API (api.yaml); see that
+# file for the values to fill in.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: corestack-backend-worker
+  namespace: corestack
+  labels:
+    app: corestack-backend-worker
+spec:
+  replicas: 3   # one per node; mostly idle while LAYER_GENERATION_SYNC_MODE computes layers in the API
+  selector:
+    matchLabels:
+      app: corestack-backend-worker
+  template:
+    metadata:
+      labels:
+        app: corestack-backend-worker
+    spec:
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels:
+              app: corestack-backend-worker
+          matchLabelKeys: [pod-template-hash]   # ignore pods from the previous rollout
+      imagePullSecrets:
+        - name: corestack-registry
+      containers:
+        - name: corestack-backend-worker
+          # Built from the upstream backend's Dockerfile at commit fd6672b7 and pushed to the
+          # cluster registry (11-registry). The -gpd114 tag adds geopandas 1.1.4 on top
+          # (image/Dockerfile.geopandas1).
+          image: localhost:31500/corestack-backend:fd6672b7-gpd114
+          imagePullPolicy: IfNotPresent
+          # The image's WORKDIR is /app, an older copy of the code baked into the image.
+          # Celery imports from the working directory first, so start in the CephFS code.
+          workingDir: /core-stack-backend
+          command: ["/bin/bash", "-c"]
+          args:
+            - "export http_proxy=http://<PROXY> https_proxy=http://<PROXY> && apt-get update && apt-get install -y --no-install-recommends socat && (socat TCP-LISTEN:5432,fork,reuseaddr TCP:postgres-ha-rw.storage.svc.cluster.local:5432 &) && mkdir -p /var/tmp && rm -rf /var/tmp/core-stack-data && ln -sf /core-stack-backend/data /var/tmp/core-stack-data && export PYTHONPATH=/core-stack-backend && export PATH=/opt/conda/envs/corestackenv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin && exec /opt/conda/envs/corestackenv/bin/celery -A nrm_app worker -Q nrm --loglevel=info"
+          env:
+            - name: BACKEND_DIR
+              value: /core-stack-backend
+            - name: CELERY_BROKER_URL
+              value: "amqp://guest:guest@rabbitmq.corestack.svc.cluster.local:5672//"
+            - name: ALLOWED_HOSTS
+              value: '*'
+            - name: LAYER_GENERATION_SYNC_MODE
+              value: 'True'
+            - name: STAC_OVERWRITE_METADATA
+              value: 'False'
+            - name: GEOSERVER_METADATA_BASE_URL
+              value: "http://geoserver.corestack.svc.cluster.local:8080/geoserver"
+            - name: GEE_DEFAULT_ACCOUNT_ID
+              value: "1"
+            - name: GEE_HELPER_ACCOUNT_ID
+              value: "1"
+            - name: GEE_STORAGE_PROJECT
+              value: <GEE_PROJECT>
+            - name: GEE_STORAGE_PROJECT_HELPER
+              value: <GEE_PROJECT>
+            - name: GCS_BUCKET_NAME
+              value: <GCS_BUCKET>
+            - name: FERNET_KEY
+              value: "<FERNET_KEY>"
+            - name: GEOSERVER_URL
+              value: "http://geoserver.corestack.svc.cluster.local:8080/geoserver"
+            - name: GEOSERVER_USERNAME
+              value: "admin"
+            - name: GEOSERVER_PASSWORD
+              value: "<GEOSERVER_PASSWORD>"
+            - name: http_proxy
+              value: http://<PROXY>/
+            - name: https_proxy
+              value: http://<PROXY>/
+            - name: HTTP_PROXY
+              value: http://<PROXY>/
+            - name: HTTPS_PROXY
+              value: http://<PROXY>/
+            - name: no_proxy
+              value: localhost,127.0.0.1,<NODE_SUBNET>,10.96.0.0/12,10.244.0.0/16,corestack-api-service,rabbitmq.corestack.svc.cluster.local,geoserver,geoserver.corestack.svc.cluster.local
+            - name: NO_PROXY
+              value: localhost,127.0.0.1,<NODE_SUBNET>,10.96.0.0/12,10.244.0.0/16,corestack-api-service,rabbitmq.corestack.svc.cluster.local,geoserver,geoserver.corestack.svc.cluster.local
+          volumeMounts:
+            - name: corestack-volume
+              mountPath: /core-stack-backend
+              subPath: corestack_code
+      volumes:
+        - name: corestack-volume
+          persistentVolumeClaim:
+            claimName: stacd-data

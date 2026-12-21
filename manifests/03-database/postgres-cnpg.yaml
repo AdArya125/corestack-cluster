@@ -1,0 +1,154 @@
+# Postgres for everything on the cluster: one CloudNativePG (CNPG) cluster with
+# three instances, one per node, holding all the databases below.
+# Needs the CNPG operator installed first (see the Database setup page).
+#
+# Storage is node-local (local-path-retain, in 00-cluster/local-path.yaml), so
+# each instance keeps its own copy and CNPG handles replication and failover.
+# Retain means deleting this Cluster object never deletes the data.
+#
+# Create these Secrets in the storage namespace before applying, one per role,
+# each with the keys username and password:
+#   pg-juicefs-credentials, pg-corestack-admin-credentials, pg-airflow-credentials,
+#   pg-stacd-credentials, pg-grafana-credentials, pg-backup-credentials
+# for example:
+#   kubectl create secret generic pg-airflow-credentials -n storage \
+#     --from-literal=username=airflow --from-literal=password=$(openssl rand -hex 24)
+# Use hex passwords. A base64 password can contain / or +, which breaks
+# postgresql://user:password@host/db connection strings built from it.
+#
+# max_connections is 300, not the 1500 the old single Postgres pod used: every
+# connection costs memory and each instance has a 4Gi limit. 300 is about ten
+# times the idle connection count. shared_buffers is 25% of the memory limit.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: postgres-ha
+  namespace: storage
+spec:
+  instances: 3
+  imageName: ghcr.io/cloudnative-pg/postgresql:16
+
+  storage:
+    size: 10Gi
+    storageClass: local-path-retain
+
+  affinity:
+    enablePodAntiAffinity: true
+    topologyKey: kubernetes.io/hostname
+    tolerations:
+      - key: node-role.kubernetes.io/control-plane
+        operator: Exists
+        effect: NoSchedule
+
+  # The cluster was first created for the JuiceFS metadata database, which is
+  # why that is the bootstrap database. JuiceFS is no longer used; this field
+  # cannot be changed on an existing cluster.
+  bootstrap:
+    initdb:
+      database: juicefs
+      owner: juicefs
+      secret:
+        name: pg-juicefs-credentials
+
+  managed:
+    roles:
+      - name: corestack_admin
+        ensure: present
+        login: true
+        createdb: false
+        passwordSecret:
+          name: pg-corestack-admin-credentials
+      - name: airflow
+        ensure: present
+        login: true
+        createdb: false
+        passwordSecret:
+          name: pg-airflow-credentials
+      # Also listed here so its password is managed like the other roles.
+      - name: juicefs
+        ensure: present
+        login: true
+        passwordSecret:
+          name: pg-juicefs-credentials
+      - name: stacd
+        ensure: present
+        login: true
+        createdb: false
+        passwordSecret:
+          name: pg-stacd-credentials
+      - name: grafana
+        ensure: present
+        login: true
+        createdb: false
+        passwordSecret:
+          name: pg-grafana-credentials
+      # Read-only role for the nightly pg_dump (10-ops/backup). Its Secret is also
+      # copied into the corestack namespace for the CronJob; change both together.
+      - name: backup
+        ensure: present
+        login: true
+        createdb: false
+        inRoles: [pg_read_all_data]
+        passwordSecret:
+          name: pg-backup-credentials
+
+  postgresql:
+    parameters:
+      max_connections: "300"
+      shared_buffers: "1GB"
+
+  resources:
+    requests:
+      cpu: 250m
+      memory: 1Gi
+    limits:
+      cpu: "1"
+      memory: 4Gi
+
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: corestack-db
+  namespace: storage
+spec:
+  name: corestack_db
+  owner: corestack_admin
+  cluster:
+    name: postgres-ha
+
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: airflow-db
+  namespace: storage
+spec:
+  name: airflow
+  owner: airflow
+  cluster:
+    name: postgres-ha
+
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: stacd-catalog-db
+  namespace: storage
+spec:
+  name: stacd_catalog
+  owner: stacd
+  cluster:
+    name: postgres-ha
+
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: grafana-db
+  namespace: storage
+spec:
+  name: grafana
+  owner: grafana
+  cluster:
+    name: postgres-ha
