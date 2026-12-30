@@ -8,7 +8,6 @@ edit_uri: edit/main/docs/
 theme:
   name: material
   features:
-    - navigation.sections
     - navigation.indexes
     - navigation.top
     - navigation.footer
@@ -70,7 +69,15 @@ nav:
       - Token rotation: architecture/token-rotation.md
   - How it works: how-it-works/index.md
   - Setup: setup/index.md
-  - Adding a node: adding-a-node/index.md
+  - Adding a node:
+      - adding-a-node/index.md
+      - Choosing the role: adding-a-node/role.md
+      - Before you start: adding-a-node/before-you-start.md
+      - Preparing the OS: adding-a-node/preparing-the-os.md
+      - Joining Kubernetes: adding-a-node/joining-kubernetes.md
+      - Adding the node to Ceph: adding-a-node/adding-to-ceph.md
+      - Workloads on a new node: adding-a-node/workloads.md
+      - Draining and final checks: adding-a-node/draining.md
   - Distributed storage: storage/index.md
   - Database: database/index.md
   - Adding a service: integration/index.md

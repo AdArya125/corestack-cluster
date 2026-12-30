@@ -25,7 +25,9 @@ HTTP:
 
 ```bash
 # point containerd's CRI image plugin at /etc/containerd/certs.d
-sudo sed -i '/\[plugins."io.containerd.cri.v1.images".registry\]/{n;s#config_path = ""#config_path = "/etc/containerd/certs.d"#}' /etc/containerd/config.toml
+sudo sed -i '/\[plugins\..io\.containerd\.cri\.v1\.images.\.registry\]/{n
+s#config_path = .*#config_path = "/etc/containerd/certs.d"#
+}' /etc/containerd/config.toml
 
 sudo mkdir -p "/etc/containerd/certs.d/localhost:31500"
 printf 'server = "http://localhost:31500"\n\n[host."http://localhost:31500"]\n  capabilities = ["pull", "resolve"]\n' \
