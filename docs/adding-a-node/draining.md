@@ -55,6 +55,9 @@ only when the host does.
     ceph orch host ok-to-stop <host>
     ```
 
+    If it answers that the active MGR runs there, enter `ceph mgr fail`, wait a few seconds
+    and ask again.
+
 5. **It is clear what else depends on the node's address.** If the public host name points at this
    node, users cannot reach the cluster while it is down. The same goes for the Kubernetes API if
    `kubectl cluster-info` shows this node's address. Plan a short interruption in both cases.
