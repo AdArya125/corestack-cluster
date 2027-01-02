@@ -39,7 +39,9 @@ CloudNativePG.
 Requests can arrive at port 80 of any node. ingress-nginx runs on every node and
 sends each request to a service by its path (`/airflow`, `/stac`, `/geoserver`,
 ...). The backend and Airflow pods are spread one per node, so a node going down
-leaves the others serving. The same layout holds for any number of nodes; the
+leaves the others serving. A [load balancer](architecture/load-balancer.md) and a
+[pod registry](architecture/pod-registry.md) form a second way to the backend, where long
+requests wait in a queue for a free pod. The same layout holds for any number of nodes; the
 [Adding a node](adding-a-node/index.md) section covers what changes when one joins.
 
 ## In this repository
@@ -47,5 +49,5 @@ leaves the others serving. The same layout holds for any number of nodes; the
 | Folder | Contents |
 |---|---|
 | [`manifests/`](https://github.com/AdArya125/corestack-cluster/tree/main/manifests) | Kubernetes manifests, numbered in apply order |
-| [`diagrams/`](https://github.com/AdArya125/corestack-cluster/tree/main/diagrams) | the script that draws the diagram above |
+| [`diagrams/`](https://github.com/AdArya125/corestack-cluster/tree/main/diagrams) | the scripts that draw the diagrams |
 | [`docs/`](https://github.com/AdArya125/corestack-cluster/tree/main/docs) | the source of this site |

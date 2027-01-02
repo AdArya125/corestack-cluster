@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1340 910" font-family="Roboto, Segoe UI, Helvetica, Arial, sans-serif" role="img" aria-label="Cluster architecture">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1340 1160" font-family="Roboto, Segoe UI, Helvetica, Arial, sans-serif" role="img" aria-label="Cluster architecture">
 <g class="box" data-key="users">
 <rect x="470.0" y="16.0" width="400.0" height="54.0" rx="7" fill="#eef6ff" stroke="#3d6fa5" stroke-width="1.6"/>
 <text x="670.0" y="39.0" font-size="12.5" fill="#1f2933" text-anchor="middle" font-weight="700">Users and client apps</text>
@@ -134,71 +134,120 @@
 <polygon points="754.0,178.0 758.5,168.0 749.5,168.0" fill="#3d6fa5"/>
 <polyline points="1246.0,92.0 1246.0,170.0" fill="none" stroke="#3d6fa5" stroke-width="2"/>
 <polygon points="1246.0,178.0 1250.5,168.0 1241.5,168.0" fill="#3d6fa5"/>
-<rect x="30.0" y="500.0" width="1276.0" height="110.0" rx="10" fill="#f3f1fd" stroke="#6c5ce7" stroke-width="2"/>
-<text x="46.0" y="524.0" font-size="14.5" fill="#6c5ce7" font-weight="700">Single-instance services</text>
-<text x="46.0" y="541.0" font-size="11" fill="#52606d">one replica each, scheduled on any node</text>
+<rect x="30.0" y="500.0" width="1276.0" height="224.0" rx="10" fill="#fdf1ef" stroke="#c0392b" stroke-width="2"/>
+<text x="46.0" y="524.0" font-size="14.5" fill="#c0392b" font-weight="700">Sharing the backend: load balancer and pod registry</text>
+<text x="46.0" y="541.0" font-size="11" fill="#52606d">a second way from Airflow to the backend, next to the direct one through corestack-api-service</text>
+<g class="box" data-key="airflow-scheduler">
+<rect x="46.0" y="558.0" width="190.0" height="54.0" rx="7" fill="#fff" stroke="#2e86ab" stroke-width="1.6"/>
+<text x="141.0" y="581.0" font-size="12.5" fill="#1f2933" text-anchor="middle" font-weight="700">Airflow task</text>
+<text x="141.0" y="597.0" font-size="10.5" fill="#52606d" text-anchor="middle">sends one request per layer</text>
+</g>
+<g class="box" data-key="load-balancer">
+<rect x="380.0" y="558.0" width="300.0" height="54.0" rx="7" fill="#fbdcd7" stroke="#c0392b" stroke-width="1.6"/>
+<text x="530.0" y="581.0" font-size="12.5" fill="#1f2933" text-anchor="middle" font-weight="700">Load balancer</text>
+<text x="530.0" y="597.0" font-size="10.5" fill="#52606d" text-anchor="middle">one queue for each service</text>
+</g>
+<g class="box" data-key="pod-registry">
+<rect x="380.0" y="658.0" width="300.0" height="50.0" rx="7" fill="#fbdcd7" stroke="#c0392b" stroke-width="1.6"/>
+<text x="530.0" y="679.0" font-size="12.5" fill="#1f2933" text-anchor="middle" font-weight="700">Pod registry</text>
+<text x="530.0" y="695.0" font-size="10.5" fill="#52606d" text-anchor="middle">knows which pods are free or busy</text>
+</g>
+<rect x="870.0" y="550.0" width="420.0" height="72.0" rx="10" fill="#fff" stroke="#2e86ab" stroke-width="1.6" stroke-dasharray="5,4"/>
+<text x="1080.0" y="638.0" font-size="11" fill="#52606d" text-anchor="middle">backend pod for the load balancer</text>
+<g class="box" data-key="state-sidecar">
+<rect x="884.0" y="558.0" width="180.0" height="54.0" rx="7" fill="#fbdcd7" stroke="#c0392b" stroke-width="1.6"/>
+<text x="974.0" y="581.0" font-size="12.5" fill="#1f2933" text-anchor="middle" font-weight="700">State sidecar</text>
+<text x="974.0" y="597.0" font-size="10.5" fill="#52606d" text-anchor="middle">one request at a time</text>
+</g>
+<g class="box" data-key="backend-api">
+<rect x="1096.0" y="558.0" width="180.0" height="54.0" rx="7" fill="#fff" stroke="#2e86ab" stroke-width="1.6"/>
+<text x="1186.0" y="581.0" font-size="12.5" fill="#1f2933" text-anchor="middle" font-weight="700">backend API</text>
+<text x="1186.0" y="597.0" font-size="10.5" fill="#52606d" text-anchor="middle">Django, gunicorn</text>
+</g>
+<polyline points="236.0,585.0 372.0,585.0" fill="none" stroke="#c0392b" stroke-width="2"/>
+<polygon points="380.0,585.0 370.0,580.5 370.0,589.5" fill="#c0392b"/>
+<text x="308.0" y="577.0" font-size="10.5" fill="#52606d" text-anchor="middle">request</text>
+<polyline points="680.0,585.0 876.0,585.0" fill="none" stroke="#c0392b" stroke-width="2"/>
+<polygon points="884.0,585.0 874.0,580.5 874.0,589.5" fill="#c0392b"/>
+<text x="775.0" y="577.0" font-size="10.5" fill="#52606d" text-anchor="middle">to one free pod</text>
+<polyline points="1064.0,585.0 1088.0,585.0" fill="none" stroke="#c0392b" stroke-width="2"/>
+<polygon points="1096.0,585.0 1086.0,580.5 1086.0,589.5" fill="#c0392b"/>
+<polyline points="500.0,612.0 500.0,650.0" fill="none" stroke="#c0392b" stroke-width="2"/>
+<polygon points="500.0,658.0 504.5,648.0 495.5,648.0" fill="#c0392b"/>
+<text x="490.0" y="639.0" font-size="10.5" fill="#52606d" text-anchor="end">reserve a free pod</text>
+<polyline points="560.0,658.0 560.0,620.0" fill="none" stroke="#c0392b" stroke-width="2"/>
+<polygon points="560.0,612.0 555.5,622.0 564.5,622.0" fill="#c0392b"/>
+<text x="570.0" y="639.0" font-size="10.5" fill="#52606d">a pod became free</text>
+<polyline points="974.0,612.0 974.0,683.0 688.0,683.0" fill="none" stroke="#c0392b" stroke-width="2"/>
+<polygon points="680.0,683.0 690.0,687.5 690.0,678.5" fill="#c0392b"/>
+<text x="828.0" y="676.0" font-size="10.5" fill="#52606d" text-anchor="middle">free or busy, every 5 s</text>
+<rect x="30.0" y="750.0" width="1276.0" height="110.0" rx="10" fill="#f3f1fd" stroke="#6c5ce7" stroke-width="2"/>
+<text x="46.0" y="774.0" font-size="14.5" fill="#6c5ce7" font-weight="700">Single-instance services</text>
+<text x="46.0" y="791.0" font-size="11" fill="#52606d">one replica each, scheduled on any node</text>
 <g class="box" data-key="rabbitmq">
-<rect x="46.0" y="548.0" width="299.0" height="48.0" rx="7" fill="#fff" stroke="#6c5ce7" stroke-width="1.6"/>
-<text x="195.5" y="568.0" font-size="12.5" fill="#1f2933" text-anchor="middle" font-weight="700">RabbitMQ</text>
-<text x="195.5" y="584.0" font-size="10.5" fill="#52606d" text-anchor="middle">Celery broker</text>
+<rect x="46.0" y="798.0" width="299.0" height="48.0" rx="7" fill="#fff" stroke="#6c5ce7" stroke-width="1.6"/>
+<text x="195.5" y="818.0" font-size="12.5" fill="#1f2933" text-anchor="middle" font-weight="700">RabbitMQ</text>
+<text x="195.5" y="834.0" font-size="10.5" fill="#52606d" text-anchor="middle">Celery broker</text>
 </g>
 <g class="box" data-key="geoserver">
-<rect x="361.0" y="548.0" width="299.0" height="48.0" rx="7" fill="#fff" stroke="#6c5ce7" stroke-width="1.6"/>
-<text x="510.5" y="568.0" font-size="12.5" fill="#1f2933" text-anchor="middle" font-weight="700">GeoServer</text>
-<text x="510.5" y="584.0" font-size="10.5" fill="#52606d" text-anchor="middle">map layers, WMS / WFS</text>
+<rect x="361.0" y="798.0" width="299.0" height="48.0" rx="7" fill="#fff" stroke="#6c5ce7" stroke-width="1.6"/>
+<text x="510.5" y="818.0" font-size="12.5" fill="#1f2933" text-anchor="middle" font-weight="700">GeoServer</text>
+<text x="510.5" y="834.0" font-size="10.5" fill="#52606d" text-anchor="middle">map layers, WMS / WFS</text>
 </g>
 <g class="box" data-key="registry">
-<rect x="676.0" y="548.0" width="299.0" height="48.0" rx="7" fill="#fff" stroke="#6c5ce7" stroke-width="1.6"/>
-<text x="825.5" y="568.0" font-size="12.5" fill="#1f2933" text-anchor="middle" font-weight="700">Container registry</text>
-<text x="825.5" y="584.0" font-size="10.5" fill="#52606d" text-anchor="middle">the cluster's own images</text>
+<rect x="676.0" y="798.0" width="299.0" height="48.0" rx="7" fill="#fff" stroke="#6c5ce7" stroke-width="1.6"/>
+<text x="825.5" y="818.0" font-size="12.5" fill="#1f2933" text-anchor="middle" font-weight="700">Container registry</text>
+<text x="825.5" y="834.0" font-size="10.5" fill="#52606d" text-anchor="middle">the cluster's own images</text>
 </g>
 <g class="box" data-key="monitoring">
-<rect x="991.0" y="548.0" width="299.0" height="48.0" rx="7" fill="#fff" stroke="#6c5ce7" stroke-width="1.6"/>
-<text x="1140.5" y="568.0" font-size="12.5" fill="#1f2933" text-anchor="middle" font-weight="700">Prometheus and Grafana</text>
-<text x="1140.5" y="584.0" font-size="10.5" fill="#52606d" text-anchor="middle">metrics, alerts, dashboards</text>
+<rect x="991.0" y="798.0" width="299.0" height="48.0" rx="7" fill="#fff" stroke="#6c5ce7" stroke-width="1.6"/>
+<text x="1140.5" y="818.0" font-size="12.5" fill="#1f2933" text-anchor="middle" font-weight="700">Prometheus and Grafana</text>
+<text x="1140.5" y="834.0" font-size="10.5" fill="#52606d" text-anchor="middle">metrics, alerts, dashboards</text>
 </g>
-<rect x="30.0" y="636.0" width="820.0" height="150.0" rx="10" fill="#eaf7ea" stroke="#2e8b57" stroke-width="2"/>
-<text x="46.0" y="660.0" font-size="14.5" fill="#2e8b57" font-weight="700">Shared storage: CephFS</text>
-<text x="46.0" y="677.0" font-size="11" fill="#52606d">mounted ReadWriteMany through ceph-csi, from any node; erasure-coded 2+1</text>
+<rect x="30.0" y="886.0" width="820.0" height="150.0" rx="10" fill="#eaf7ea" stroke="#2e8b57" stroke-width="2"/>
+<text x="46.0" y="910.0" font-size="14.5" fill="#2e8b57" font-weight="700">Shared storage: CephFS</text>
+<text x="46.0" y="927.0" font-size="11" fill="#52606d">mounted ReadWriteMany through ceph-csi, from any node; erasure-coded 2+1</text>
 <g class="box" data-key="cephfs">
-<rect x="46.0" y="692.0" width="384.0" height="76.0" rx="7" fill="#dff0d8" stroke="#2e8b57" stroke-width="1.6"/>
-<text x="238.0" y="719.0" font-size="12.5" fill="#1f2933" text-anchor="middle" font-weight="700">cephfs  (NVMe tier)</text>
-<text x="238.0" y="735.0" font-size="10.5" fill="#52606d" text-anchor="middle">code, DAGs, catalog, GeoServer data,</text>
-<text x="238.0" y="749.0" font-size="10.5" fill="#52606d" text-anchor="middle">registry images</text>
+<rect x="46.0" y="942.0" width="384.0" height="76.0" rx="7" fill="#dff0d8" stroke="#2e8b57" stroke-width="1.6"/>
+<text x="238.0" y="969.0" font-size="12.5" fill="#1f2933" text-anchor="middle" font-weight="700">cephfs  (NVMe tier)</text>
+<text x="238.0" y="985.0" font-size="10.5" fill="#52606d" text-anchor="middle">code, DAGs, catalog, GeoServer data,</text>
+<text x="238.0" y="999.0" font-size="10.5" fill="#52606d" text-anchor="middle">registry images</text>
 </g>
 <g class="box" data-key="cephfs-hdd">
-<rect x="450.0" y="692.0" width="384.0" height="76.0" rx="7" fill="#dff0d8" stroke="#2e8b57" stroke-width="1.6"/>
-<text x="642.0" y="719.0" font-size="12.5" fill="#1f2933" text-anchor="middle" font-weight="700">cephfs-hdd  (HDD tier)</text>
-<text x="642.0" y="735.0" font-size="10.5" fill="#52606d" text-anchor="middle">nightly backups with snapshot history</text>
-<text x="642.0" y="749.0" font-size="10.5" fill="#52606d" text-anchor="middle">larger and slower</text>
+<rect x="450.0" y="942.0" width="384.0" height="76.0" rx="7" fill="#dff0d8" stroke="#2e8b57" stroke-width="1.6"/>
+<text x="642.0" y="969.0" font-size="12.5" fill="#1f2933" text-anchor="middle" font-weight="700">cephfs-hdd  (HDD tier)</text>
+<text x="642.0" y="985.0" font-size="10.5" fill="#52606d" text-anchor="middle">nightly backups with snapshot history</text>
+<text x="642.0" y="999.0" font-size="10.5" fill="#52606d" text-anchor="middle">larger and slower</text>
 </g>
-<rect x="870.0" y="636.0" width="436.0" height="150.0" rx="10" fill="#fdf3e3" stroke="#c77d2e" stroke-width="2"/>
-<text x="886.0" y="660.0" font-size="14.5" fill="#c77d2e" font-weight="700">PostgreSQL: CloudNativePG</text>
-<text x="886.0" y="677.0" font-size="11" fill="#52606d">three instances on different nodes</text>
+<rect x="870.0" y="886.0" width="436.0" height="150.0" rx="10" fill="#fdf3e3" stroke="#c77d2e" stroke-width="2"/>
+<text x="886.0" y="910.0" font-size="14.5" fill="#c77d2e" font-weight="700">PostgreSQL: CloudNativePG</text>
+<text x="886.0" y="927.0" font-size="11" fill="#52606d">three instances on different nodes</text>
 <g class="box" data-key="postgres">
-<rect x="886.0" y="692.0" width="404.0" height="76.0" rx="7" fill="#fff" stroke="#c77d2e" stroke-width="1.6"/>
-<text x="1088.0" y="719.0" font-size="12.5" fill="#1f2933" text-anchor="middle" font-weight="700">1 primary + 2 replicas</text>
-<text x="1088.0" y="735.0" font-size="10.5" fill="#52606d" text-anchor="middle">node-local volumes, automatic failover</text>
-<text x="1088.0" y="749.0" font-size="10.5" fill="#52606d" text-anchor="middle">corestack_db, airflow, stacd_catalog, grafana</text>
+<rect x="886.0" y="942.0" width="404.0" height="76.0" rx="7" fill="#fff" stroke="#c77d2e" stroke-width="1.6"/>
+<text x="1088.0" y="969.0" font-size="12.5" fill="#1f2933" text-anchor="middle" font-weight="700">1 primary + 2 replicas</text>
+<text x="1088.0" y="985.0" font-size="10.5" fill="#52606d" text-anchor="middle">node-local volumes, automatic failover</text>
+<text x="1088.0" y="999.0" font-size="10.5" fill="#52606d" text-anchor="middle">corestack_db, airflow, stacd_catalog, grafana</text>
 </g>
 <g class="box" data-key="node-network">
-<rect x="30.0" y="808.0" width="628.0" height="46.0" rx="7" fill="#eef6ff" stroke="#3d6fa5" stroke-width="1.6"/>
-<text x="344.0" y="827.0" font-size="12.5" fill="#1f2933" text-anchor="middle" font-weight="700">Node network</text>
-<text x="344.0" y="843.0" font-size="10.5" fill="#52606d" text-anchor="middle">user traffic, SSH, outbound access</text>
+<rect x="30.0" y="1058.0" width="628.0" height="46.0" rx="7" fill="#eef6ff" stroke="#3d6fa5" stroke-width="1.6"/>
+<text x="344.0" y="1077.0" font-size="12.5" fill="#1f2933" text-anchor="middle" font-weight="700">Node network</text>
+<text x="344.0" y="1093.0" font-size="10.5" fill="#52606d" text-anchor="middle">user traffic, SSH, outbound access</text>
 </g>
 <g class="box" data-key="storage-network">
-<rect x="678.0" y="808.0" width="628.0" height="46.0" rx="7" fill="#eaf7ea" stroke="#2e8b57" stroke-width="1.6"/>
-<text x="992.0" y="827.0" font-size="12.5" fill="#1f2933" text-anchor="middle" font-weight="700">Storage network  (10GbE, MTU 9000)</text>
-<text x="992.0" y="843.0" font-size="10.5" fill="#52606d" text-anchor="middle">Ceph traffic and pod-to-pod traffic (Calico)</text>
+<rect x="678.0" y="1058.0" width="628.0" height="46.0" rx="7" fill="#eaf7ea" stroke="#2e8b57" stroke-width="1.6"/>
+<text x="992.0" y="1077.0" font-size="12.5" fill="#1f2933" text-anchor="middle" font-weight="700">Storage network  (10GbE, MTU 9000)</text>
+<text x="992.0" y="1093.0" font-size="10.5" fill="#52606d" text-anchor="middle">Ceph traffic and pod-to-pod traffic (Calico)</text>
 </g>
-<rect x="30.0" y="880.0" width="22.0" height="15.0" rx="3" fill="#fff" stroke="#2e86ab" stroke-width="1.6"/>
-<text x="60.0" y="892.0" font-size="11" fill="#333">one pod on every node (Deployment)</text>
-<rect x="299.7" y="880.0" width="22.0" height="15.0" rx="3" fill="#fff3cd" stroke="#d9822b" stroke-width="1.6"/>
-<text x="329.7" y="892.0" font-size="11" fill="#333">DaemonSet</text>
-<rect x="418.2" y="880.0" width="22.0" height="15.0" rx="3" fill="#fff" stroke="#6c5ce7" stroke-width="1.6"/>
-<text x="448.2" y="892.0" font-size="11" fill="#333">single replica</text>
-<rect x="566.9" y="880.0" width="22.0" height="15.0" rx="3" fill="#dff0d8" stroke="#2e8b57" stroke-width="1.6"/>
-<text x="596.9" y="892.0" font-size="11" fill="#333">Ceph</text>
-<rect x="655.1" y="880.0" width="22.0" height="15.0" rx="3" fill="#f5f5f5" stroke="#8a8a8a" stroke-width="1.6" stroke-dasharray="4,3"/>
-<text x="685.1" y="892.0" font-size="11" fill="#333">external service</text>
+<rect x="30.0" y="1130.0" width="22.0" height="15.0" rx="3" fill="#fff" stroke="#2e86ab" stroke-width="1.6"/>
+<text x="60.0" y="1142.0" font-size="11" fill="#333">one pod on every node (Deployment)</text>
+<rect x="299.7" y="1130.0" width="22.0" height="15.0" rx="3" fill="#fff3cd" stroke="#d9822b" stroke-width="1.6"/>
+<text x="329.7" y="1142.0" font-size="11" fill="#333">DaemonSet</text>
+<rect x="418.2" y="1130.0" width="22.0" height="15.0" rx="3" fill="#fff" stroke="#6c5ce7" stroke-width="1.6"/>
+<text x="448.2" y="1142.0" font-size="11" fill="#333">single replica</text>
+<rect x="566.9" y="1130.0" width="22.0" height="15.0" rx="3" fill="#fbdcd7" stroke="#c0392b" stroke-width="1.6"/>
+<text x="596.9" y="1142.0" font-size="11" fill="#333">load balancing</text>
+<rect x="715.5" y="1130.0" width="22.0" height="15.0" rx="3" fill="#dff0d8" stroke="#2e8b57" stroke-width="1.6"/>
+<text x="745.5" y="1142.0" font-size="11" fill="#333">Ceph</text>
+<rect x="803.8" y="1130.0" width="22.0" height="15.0" rx="3" fill="#f5f5f5" stroke="#8a8a8a" stroke-width="1.6" stroke-dasharray="4,3"/>
+<text x="833.8" y="1142.0" font-size="11" fill="#333">external service</text>
 </svg>

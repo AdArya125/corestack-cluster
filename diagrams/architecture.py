@@ -10,96 +10,12 @@ added.
 Boxes with an entry in diagrams/links.yaml (key: page path, relative to the
 site root) become links. Boxes without one are drawn as plain shapes.
 """
-import math
-import os
 import sys
-from xml.sax.saxutils import escape
 
-try:
-    import yaml
-except ImportError:  # links are optional
-    yaml = None
+from shapes import (C_CEPH, C_DB, C_DS, C_EXT, C_LB, C_NET, C_NODE, C_POD, C_SVC, INK, MUTED, band, box,
+                    line, link_close, link_open, out, rect, save, text, text_width)
 
 W = 1340
-out = []
-warnings = []
-
-HERE = os.path.dirname(os.path.abspath(__file__))
-LINKS = {}
-links_file = os.path.join(HERE, "links.yaml")
-if yaml and os.path.exists(links_file):
-    LINKS = yaml.safe_load(open(links_file)) or {}
-
-# colours
-INK, MUTED = "#1f2933", "#52606d"
-C_POD, C_DS, C_SVC = "#2e86ab", "#d9822b", "#6c5ce7"
-C_CEPH, C_DB, C_NODE, C_NET, C_EXT = "#2e8b57", "#c77d2e", "#34495e", "#3d6fa5", "#8a8a8a"
-
-
-def text_width(s, size, bold=False):
-    return len(s) * size * (0.60 if bold else 0.55)
-
-
-def text(x, y, s, size=12, fill=INK, bold=False, anchor="start", maxw=None):
-    if maxw and text_width(s, size, bold) > maxw:
-        warnings.append(f"text may overflow ({text_width(s, size, bold):.0f} > {maxw}): {s}")
-    a = f' text-anchor="{anchor}"' if anchor != "start" else ""
-    b = ' font-weight="700"' if bold else ""
-    out.append(f'<text x="{x:.1f}" y="{y:.1f}" font-size="{size}" fill="{fill}"{a}{b}>{escape(s)}</text>')
-
-
-def rect(x, y, w, h, fill="#fff", stroke="#999", sw=1.4, rx=8, dash=None):
-    d = f' stroke-dasharray="{dash}"' if dash else ""
-    out.append(f'<rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{h:.1f}" rx="{rx}" '
-               f'fill="{fill}" stroke="{stroke}" stroke-width="{sw}"{d}/>')
-
-
-def line(points, color="#555", sw=1.8, dash=None, arrow=True):
-    d = f' stroke-dasharray="{dash}"' if dash else ""
-    if arrow:
-        (ax, ay), (bx, by) = points[-2], points[-1]
-        ang = math.atan2(by - ay, bx - ax)
-        head = 10
-        points = points[:-1] + [(bx - math.cos(ang) * head * 0.8, by - math.sin(ang) * head * 0.8)]
-        p1 = (bx - head * math.cos(ang) + 4.5 * math.sin(ang), by - head * math.sin(ang) - 4.5 * math.cos(ang))
-        p2 = (bx - head * math.cos(ang) - 4.5 * math.sin(ang), by - head * math.sin(ang) + 4.5 * math.cos(ang))
-    pts = " ".join(f"{x:.1f},{y:.1f}" for x, y in points)
-    out.append(f'<polyline points="{pts}" fill="none" stroke="{color}" stroke-width="{sw}"{d}/>')
-    if arrow:
-        out.append(f'<polygon points="{bx:.1f},{by:.1f} {p1[0]:.1f},{p1[1]:.1f} {p2[0]:.1f},{p2[1]:.1f}" fill="{color}"/>')
-
-
-def link_open(key, title):
-    """Start an <a> around a box if links.yaml has a page for it."""
-    href = LINKS.get(key)
-    if not href:
-        out.append(f'<g class="box" data-key="{key}">')
-        return
-    out.append(f'<a class="box" href="{escape(href)}" data-key="{key}"><title>{escape(title)}</title>')
-
-
-def link_close(key):
-    out.append("</a>" if LINKS.get(key) else "</g>")
-
-
-def box(key, x, y, w, h, name, detail, accent, fill="#fff", dash=None, detail2=None):
-    """A component: bold name, one or two detail lines, centred."""
-    link_open(key, name)
-    rect(x, y, w, h, fill=fill, stroke=accent, sw=1.6, rx=7, dash=dash)
-    lines = [detail] + ([detail2] if detail2 else [])
-    top = y + h / 2 - (len(lines) * 14) / 2 + 3
-    text(x + w / 2, top, name, 12.5, INK, True, "middle", maxw=w - 14)
-    for i, s in enumerate(lines):
-        text(x + w / 2, top + 16 + i * 14, s, 10.5, MUTED, anchor="middle", maxw=w - 14)
-    link_close(key)
-
-
-def band(x, y, w, h, title, sub, color, bg):
-    rect(x, y, w, h, fill=bg, stroke=color, sw=2, rx=10)
-    text(x + 16, y + 24, title, 14.5, color, True, maxw=w - 30)
-    if sub:
-        text(x + 16, y + 41, sub, 11, MUTED, maxw=w - 30)
-
 
 # ---------------------------------------------------------------- top row
 TOP = 16
@@ -150,8 +66,34 @@ line([(ingress_x[0], BUS), (ingress_x[-1], BUS)], C_NET, 2, arrow=False)
 for ix in ingress_x:
     line([(ix, BUS), (ix, NY + 58)], C_NET, 2)
 
+# ---------------------------------------------------------------- load balancer and pod registry
+LBY = NY + NH + 26
+LBH = 224
+band(30, LBY, 1276, LBH, "Sharing the backend: load balancer and pod registry",
+     "a second way from Airflow to the backend, next to the direct one through corestack-api-service", C_LB, "#fdf1ef")
+r1, r2 = LBY + 58, LBY + 158
+box("airflow-scheduler", 46, r1, 190, 54, "Airflow task", "sends one request per layer", C_POD)
+box("load-balancer", 380, r1, 300, 54, "Load balancer", "one queue for each service", C_LB, fill="#fbdcd7")
+box("pod-registry", 380, r2, 300, 50, "Pod registry", "knows which pods are free or busy", C_LB, fill="#fbdcd7")
+rect(870, LBY + 50, 420, 72, fill="#fff", stroke=C_POD, sw=1.6, rx=10, dash="5,4")
+text(1080, LBY + 138, "backend pod for the load balancer", 11, MUTED, anchor="middle")
+box("state-sidecar", 884, r1, 180, 54, "State sidecar", "one request at a time", C_LB, fill="#fbdcd7")
+box("backend-api", 1096, r1, 180, 54, "backend API", "Django, gunicorn", C_POD)
+mid = r1 + 27
+line([(236, mid), (380, mid)], C_LB, 2)
+text(308, mid - 8, "request", 10.5, MUTED, anchor="middle")
+line([(680, mid), (884, mid)], C_LB, 2)
+text(775, mid - 8, "to one free pod", 10.5, MUTED, anchor="middle")
+line([(1064, mid), (1096, mid)], C_LB, 2)
+line([(500, r1 + 54), (500, r2)], C_LB, 2)
+text(490, (r1 + 54 + r2) / 2 + 4, "reserve a free pod", 10.5, MUTED, anchor="end")
+line([(560, r2), (560, r1 + 54)], C_LB, 2)
+text(570, (r1 + 54 + r2) / 2 + 4, "a pod became free", 10.5, MUTED)
+line([(974, r1 + 54), (974, r2 + 25), (680, r2 + 25)], C_LB, 2)
+text(828, r2 + 18, "free or busy, every 5 s", 10.5, MUTED, anchor="middle")
+
 # ---------------------------------------------------------------- single-instance services
-SY = NY + NH + 26
+SY = LBY + LBH + 26
 band(30, SY, 1276, 110, "Single-instance services", "one replica each, scheduled on any node", C_SVC, "#f3f1fd")
 sg = 16
 sw_ = (1276 - 32 - 3 * sg) / 4
@@ -191,6 +133,7 @@ LY = WY + 46 + 26
 items = [("#fff", C_POD, None, "one pod on every node (Deployment)"),
          ("#fff3cd", C_DS, None, "DaemonSet"),
          ("#fff", C_SVC, None, "single replica"),
+         ("#fbdcd7", C_LB, None, "load balancing"),
          ("#dff0d8", C_CEPH, None, "Ceph"),
          ("#f5f5f5", C_EXT, "4,3", "external service")]
 x = 30
@@ -200,10 +143,4 @@ for fill, stroke, dash, label in items:
     x += 30 + text_width(label, 11) + 34
 H = LY + 30
 
-svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" '
-       f'font-family="Roboto, Segoe UI, Helvetica, Arial, sans-serif" role="img" '
-       f'aria-label="Cluster architecture">\n'
-       + "\n".join(out) + "\n</svg>\n")
-with open(sys.argv[1], "w") as f:
-    f.write(svg)
-print("\n".join(warnings) or "no overflow warnings", f"({W}x{H})")
+save(sys.argv[1], W, H, "Cluster architecture")

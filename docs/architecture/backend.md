@@ -15,8 +15,9 @@ It runs as two Deployments from the same image, plus RabbitMQ:
 | Reached through | `corestack-api-service` (ports 80 and 8000) | RabbitMQ |
 | Manifest | [`05-backend/api.yaml`](https://github.com/AdArya125/corestack-cluster/blob/main/manifests/05-backend/api.yaml) | [`05-backend/worker.yaml`](https://github.com/AdArya125/corestack-cluster/blob/main/manifests/05-backend/worker.yaml) |
 
-The API has no ingress route. Airflow and other pods call it inside the
-cluster.
+The API has no ingress route. Airflow and other pods call it inside the cluster,
+either through `corestack-api-service` or through the [load
+balancer](load-balancer.md).
 
 ## Layers are computed in the API
 

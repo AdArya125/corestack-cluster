@@ -25,6 +25,8 @@ Each node has two network links: one for users and the outside world, and a
 | [Airflow webserver](airflow.md) | Deployment | 3 | one per node | DAGs, catalog and logs on CephFS |
 | [Airflow scheduler](airflow.md) | Deployment | 3 | one per node | DAGs and logs on CephFS |
 | [RabbitMQ](backend.md#rabbitmq) | Deployment | 1 | any node | none |
+| [load balancer](load-balancer.md) | Deployment | 1 | any node with its image | none, its queues are in memory |
+| [pod registry](pod-registry.md) | Deployment | 1 | any node with its image | none |
 | [GeoServer](geoserver.md) | Deployment | 1 | any node | data directory on CephFS |
 | [PostgreSQL (CloudNativePG)](../database/index.md) | Cluster | 3 instances | different nodes | a local volume per instance |
 | [Container registry](registry.md) | Deployment | 1 | any node | images on CephFS |
@@ -53,8 +55,15 @@ nodes. Kubernetes reaches it through the ceph-csi driver.
 The routing table and the reasons behind each route are on the
 [Ingress](ingress.md) page.
 
-The backend API has no route of its own. Airflow tasks and other pods call it
-inside the cluster through `corestack-api-service`.
+The backend API has no route of its own. Other pods reach it inside the cluster,
+in one of two ways:
+
+- **directly,** through `corestack-api-service`. The pipelines that produce
+  layers work this way.
+- **through the [load balancer](load-balancer.md),** which keeps requests in a
+  queue and gives each one to a free pod. The [pod registry](pod-registry.md)
+  tells it which pods are free. This way runs next to the direct one and has its
+  own backend pods.
 
 ## Where data is kept
 

@@ -1,7 +1,7 @@
 # Joining Kubernetes
 
-The new machine is [prepared](preparing-the-os.md) and its [role](role.md) is chosen.
-This page joins it to Kubernetes and checks that it works. Adding its disks to Ceph is a
+The new machine is [prepared](preparing-the-os.md) and its [role](role.md) is chosen. This
+page joins it to Kubernetes and checks that it works. Adding its disks to Ceph is a
 separate step.
 
 `kubectl` commands run on an existing control-plane node. The commands that start with
@@ -12,6 +12,17 @@ Before starting, make sure that every existing node is `Ready`:
 ```bash
 kubectl get nodes
 ```
+
+Also look at the address of the API:
+
+```bash
+kubectl cluster-info
+```
+
+If it contains a name and not an address, the new node has to know this name and must not
+ask the proxy for it. Do [step 3](../setup/machines.md#3-a-name-for-the-kubernetes-api)
+and the remark about the proxy in [step
+4](../setup/machines.md#4-prepare-the-operating-system) of the setup on it first.
 
 ## Joining as a worker
 
@@ -61,8 +72,8 @@ encrypted, through the cluster itself.
       --certificate-key <certificate key>
     ```
 
-3. On the new node, run the printed command with `sudo`. It ends with
-   `--control-plane --certificate-key <certificate key>`.
+3. On the new node, run the printed command with `sudo`. It ends with `--control-plane
+   --certificate-key <certificate key>`.
 
 4. Remove the taint, so that the node also runs normal workloads:
 

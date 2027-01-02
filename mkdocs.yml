@@ -60,6 +60,8 @@ nav:
       - Nodes and networks: architecture/nodes-and-networks.md
       - Ingress: architecture/ingress.md
       - Backend: architecture/backend.md
+      - Load balancer: architecture/load-balancer.md
+      - Pod registry: architecture/pod-registry.md
       - Airflow: architecture/airflow.md
       - GeoServer: architecture/geoserver.md
       - Monitoring: architecture/monitoring.md
@@ -67,8 +69,25 @@ nav:
       - Registry: architecture/registry.md
       - Backups: architecture/backups.md
       - Token rotation: architecture/token-rotation.md
-  - How it works: how-it-works/index.md
-  - Setup: setup/index.md
+  - How it works:
+      - how-it-works/index.md
+      - A request: how-it-works/request.md
+      - A pipeline run: how-it-works/pipeline-run.md
+      - How work is spread: how-it-works/scheduling.md
+      - Sharing the backend: how-it-works/load-balancing.md
+      - What runs by itself: how-it-works/automatic-jobs.md
+      - When something fails: how-it-works/failures.md
+  - Setup:
+      - setup/index.md
+      - Preparing the machines: setup/machines.md
+      - Starting Kubernetes: setup/kubernetes.md
+      - Basic services: setup/basic-services.md
+      - Storage: setup/storage.md
+      - Registry and images: setup/registry-and-images.md
+      - Database: setup/database.md
+      - Applications: setup/applications.md
+      - Monitoring and backup: setup/monitoring-and-backup.md
+      - Final checks: setup/final-checks.md
   - Adding a node:
       - adding-a-node/index.md
       - Choosing the role: adding-a-node/role.md
@@ -105,5 +124,19 @@ nav:
       - Monitoring and backup: integration/monitoring-and-backup.md
       - Updating and removing: integration/updating-and-removing.md
       - Checklist and troubleshooting: integration/checklist.md
-  - Operations: operations/index.md
-  - Reference: reference/index.md
+  - Operations:
+      - operations/index.md
+      - Checking the cluster: operations/checking.md
+      - Troubleshooting: operations/troubleshooting.md
+      - Backup and restore: operations/backup-and-restore.md
+      - Updates: operations/updates.md
+      - Passwords and certificates: operations/passwords-and-certificates.md
+      - Switching off and on: operations/shutdown.md
+      - Disk space: operations/disk-space.md
+  - Reference:
+      - reference/index.md
+      - Manifests and scripts: reference/manifests-and-scripts.md
+      - Addresses, ports and folders: reference/addresses-and-ports.md
+      - Commands: reference/commands.md
+      - Measurements: reference/measurements.md
+      - Glossary: reference/glossary.md

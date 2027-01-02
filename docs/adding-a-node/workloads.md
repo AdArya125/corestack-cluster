@@ -14,6 +14,7 @@ anything. This page lists what to change so that the node is used.
 | PostgreSQL | different nodes preferred | optional |
 | CoreDNS | at most one per node | optional |
 | GeoServer, RabbitMQ, registry, Grafana, Alertmanager | one pod on any node | nothing |
+| load balancer, pod registry | one pod on a node that has their image | nothing |
 
 ## One copy per node
 
